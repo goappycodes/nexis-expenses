@@ -1,0 +1,193 @@
+@import "tailwindcss";
+
+/* ============================================================
+   NEXIS — Editorial Prestige design system (from nexisschool.com)
+   Brand accent: crimson #EF3A5D. Everything else: warm paper + ink.
+   ============================================================ */
+
+@theme {
+  --color-paper: #fbfaf7;
+  --color-paper-2: #f2efe9;
+  --color-ink: #0b0c10;
+  --color-ink-2: #23252c;
+  --color-muted: #6b6b73;
+  --color-line: rgba(11, 12, 16, 0.12);
+  --color-line-soft: rgba(11, 12, 16, 0.07);
+  --color-crimson: #ef3a5d;
+  --color-crimson-dark: #d42a4c;
+
+  --font-serif: var(--font-fraunces), Georgia, serif;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+
+  --ease-premium: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  * {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-feature-settings: "kern", "liga", "ss01";
+  }
+  ::selection {
+    background: var(--color-crimson);
+    color: #fff;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-crimson);
+    outline-offset: 2px;
+  }
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
+@layer components {
+  .display {
+    font-family: var(--font-serif);
+    font-weight: 400;
+    letter-spacing: -0.018em;
+    line-height: 1.02;
+    font-variation-settings: "opsz" 136, "SOFT" 40, "WONK" 1;
+  }
+  .serif-em {
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-variation-settings: "opsz" 136, "SOFT" 40, "WONK" 1;
+  }
+  .kicker {
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5em;
+    padding: 0.62rem 1.15rem;
+    min-height: 40px;
+    font-size: 0.84rem;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    color: #fff;
+    background: var(--color-ink);
+    border: 1px solid var(--color-ink);
+    border-radius: 999px;
+    white-space: nowrap;
+    transition: transform 0.4s var(--ease-premium), background 0.25s ease, border-color 0.25s ease, opacity 0.2s;
+  }
+  .btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+  .btn:disabled {
+    opacity: 0.5;
+  }
+  .btn-crimson {
+    background: var(--color-crimson);
+    border-color: var(--color-crimson);
+  }
+  .btn-crimson:hover:not(:disabled) {
+    background: var(--color-crimson-dark);
+    border-color: var(--color-crimson-dark);
+  }
+  .btn-ghost {
+    color: var(--color-ink);
+    background: transparent;
+    border-color: var(--color-line);
+  }
+  .btn-ghost:hover:not(:disabled) {
+    border-color: var(--color-ink);
+  }
+  .btn-sm {
+    min-height: 32px;
+    padding: 0.35rem 0.85rem;
+    font-size: 0.78rem;
+  }
+
+  .card {
+    background: #fff;
+    border: 1px solid var(--color-line);
+    border-radius: 14px;
+  }
+
+  .label {
+    display: block;
+    margin-bottom: 0.4rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--color-ink-2);
+  }
+  .hint {
+    margin-top: 0.35rem;
+    font-size: 0.75rem;
+    color: var(--color-muted);
+  }
+  .input {
+    width: 100%;
+    min-height: 42px;
+    padding: 0.55rem 0.8rem;
+    font-size: 0.9rem;
+    color: var(--color-ink);
+    background: #fff;
+    border: 1px solid var(--color-line);
+    border-radius: 10px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .input:focus {
+    outline: none;
+    border-color: var(--color-ink);
+    box-shadow: 0 0 0 3px rgba(239, 58, 93, 0.14);
+  }
+  select.input {
+    appearance: none;
+    padding-right: 2rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5l3 3 3-3' fill='none' stroke='%236b6b73' stroke-width='1.5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+  }
+  textarea.input {
+    min-height: 92px;
+    resize: vertical;
+  }
+
+  .table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.86rem;
+  }
+  .table th {
+    text-align: left;
+    font-size: 0.66rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+    padding: 0.7rem 0.9rem;
+    border-bottom: 1px solid var(--color-line);
+    white-space: nowrap;
+    background: var(--color-paper);
+  }
+  .table td {
+    padding: 0.8rem 0.9rem;
+    border-bottom: 1px solid var(--color-line-soft);
+    vertical-align: middle;
+  }
+  .table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  .table tbody tr.row-link:hover td {
+    background: var(--color-paper);
+  }
+}

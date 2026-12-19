@@ -1,0 +1,304 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useRef, useState, useTransition } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { ACCEPT, MAX_FILES, prepareFile, safeStorageName } from "@/lib/compress";
+import { fileSize } from "@/lib/format";
+import { saveExpense, removeAttachment, type AttachmentInput } from "@/app/(app)/expenses/actions";
+import type { Attachment, Category, EventItem, SpendMethod } from "@/lib/types";
+
+type Initial = {
+  id: string;
+  title: string;
+  description: string;
+  expense_date: string;
+  amount: string;
+  payment_method: SpendMethod;
+  category_id: string;
+  event_id: string | null;
+};
+
+type Pending = { key: string; file: File };
+
+export function ExpenseForm({
+  mode,
+  userId,
+  initial,
+  categories,
+  events,
+  existingAttachments = [],
+  today,
+  submitLabel,
+}: {
+  mode: "create" | "update";
+  userId: string;
+  initial: Initial;
+  categories: Category[];
+  events: EventItem[];
+  existingAttachments?: Attachment[];
+  today: string;
+  submitLabel?: string;
+}) {
+  const router = useRouter();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [values, setValues] = useState(initial);
+  const [linked, setLinked] = useState(Boolean(initial.event_id));
+  const [files, setFiles] = useState<Pending[]>([]);
+  const [existing, setExisting] = useState(existingAttachments);
+  const [dragging, setDragging] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [progress, setProgress] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+  const busy = Boolean(progress) || isPending;
+
+  const set = <K extends keyof Initial>(key: K, value: Initial[K]) => setValues((v) => ({ ...v, [key]: value }));
+
+  function addFiles(list: FileList | File[]) {
+    const incoming = Array.from(list);
+    setFiles((current) => {
+      const room = MAX_FILES - current.length - existing.length;
+      if (incoming.length > room) setError(`You can attach up to ${MAX_FILES} files.`);
+      return [...current, ...incoming.slice(0, Math.max(0, room)).map((file) => ({ key: crypto.randomUUID(), file }))];
+    });
+  }
+
+  async function deleteExisting(att: Attachment) {
+    if (!confirm(`Remove “${att.file_name}”?`)) return;
+    const res = await removeAttachment(att.id, values.id);
+    if (!res.ok) setError(res.error);
+    else setExisting((list) => list.filter((a) => a.id !== att.id));
+  }
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    if (!values.category_id) return setError("Choose a category.");
+    if (linked && !values.event_id) return setError("Choose the event, or switch “Linked to an event” off.");
+
+    const supabase = createClient();
+    const uploaded: AttachmentInput[] = [];
+    try {
+      for (let i = 0; i < files.length; i++) {
+        const { file } = files[i]!;
+        setProgress(`Compressing ${i + 1} of ${files.length}…`);
+        const prepared = await prepareFile(file);
+        setProgress(`Uploading ${i + 1} of ${files.length}…`);
+        const path = `${userId}/${values.id}/${Date.now()}-${i}-${safeStorageName(prepared.name)}`;
+        const { error: upErr } = await supabase.storage
+          .from("receipts")
+          .upload(path, prepared.file, { contentType: prepared.type, upsert: false });
+        if (upErr) throw new Error(`Couldn't upload “${file.name}”: ${upErr.message}`);
+        uploaded.push({ storage_path: path, file_name: prepared.name, mime_type: prepared.type, size_bytes: prepared.size });
+      }
+    } catch (err) {
+      setProgress(null);
+      return setError(err instanceof Error ? err.message : "Upload failed.");
+    }
+
+    setProgress(mode === "create" ? "Submitting…" : "Saving…");
+    startTransition(async () => {
+      const res = await saveExpense({ ...values, event_id: linked ? values.event_id : null, attachments: uploaded }, mode);
+      setProgress(null);
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
+      router.push(`/expenses/${values.id}?${mode === "create" ? "created" : "saved"}=1`);
+      router.refresh();
+    });
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="grid gap-6 lg:grid-cols-[1fr_320px]">
+      <div className="card space-y-6 p-6 sm:p-8">
+        <div>
+          <label className="label" htmlFor="title">What was the expense?</label>
+          <input
+            id="title"
+            className="input"
+            required
+            minLength={2}
+            maxLength={200}
+            value={values.title}
+            onChange={(e) => set("title", e.target.value)}
+            placeholder="e.g. Printing of event posters"
+          />
+        </div>
+
+        <div className="grid gap-6 sm:grid-cols-2">
+          <div>
+            <label className="label" htmlFor="amount">Amount (₹)</label>
+            <div className="relative">
+              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted">₹</span>
+              <input
+                id="amount"
+                className="input pl-8 tabular-nums"
+                required
+                inputMode="decimal"
+                value={values.amount}
+                onChange={(e) => set("amount", e.target.value.replace(/[^\d.,]/g, ""))}
+                placeholder="0.00"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="label" htmlFor="expense_date">Expense date</label>
+            <input
+              id="expense_date"
+              type="date"
+              className="input"
+              required
+              max={today}
+              value={values.expense_date}
+              onChange={(e) => set("expense_date", e.target.value)}
+            />
+          </div>
+        </div>
+
+        <div className="grid gap-6 sm:grid-cols-2">
+          <fieldset>
+            <legend className="label">Paid using</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {(["upi", "cash"] as const).map((m) => (
+                <label
+                  key={m}
+                  className={`flex cursor-pointer items-center justify-center gap-2 rounded-[10px] border px-3 py-2.5 text-sm transition ${
+                    values.payment_method === m ? "border-ink bg-ink text-white" : "border-line bg-white hover:border-ink/40"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="payment_method"
+                    value={m}
+                    className="sr-only"
+                    checked={values.payment_method === m}
+                    onChange={() => set("payment_method", m)}
+                  />
+                  {m === "upi" ? "UPI" : "Cash"}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <div>
+            <label className="label" htmlFor="category">Category</label>
+            <select id="category" className="input" required value={values.category_id} onChange={(e) => set("category_id", e.target.value)}>
+              <option value="">Choose a category</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-line bg-paper p-4">
+          <label className="flex cursor-pointer items-center justify-between gap-4">
+            <span>
+              <span className="block text-sm font-semibold">Linked to an event?</span>
+              <span className="text-xs text-muted">Turn on if this was spent for a specific event.</span>
+            </span>
+            <span className="relative inline-flex">
+              <input type="checkbox" className="peer sr-only" checked={linked} onChange={(e) => setLinked(e.target.checked)} />
+              <span className="h-6 w-11 rounded-full bg-ink/15 transition peer-checked:bg-crimson" />
+              <span className="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition peer-checked:translate-x-5" />
+            </span>
+          </label>
+          {linked && (
+            <div className="mt-4">
+              <select className="input" value={values.event_id ?? ""} onChange={(e) => set("event_id", e.target.value || null)} aria-label="Event">
+                <option value="">Choose the event</option>
+                {events.map((ev) => (
+                  <option key={ev.id} value={ev.id}>{ev.name}</option>
+                ))}
+              </select>
+              {!events.length && <p className="hint">No events yet — ask an approver to add one under Categories &amp; events.</p>}
+            </div>
+          )}
+        </div>
+
+        <div>
+          <label className="label" htmlFor="description">Details <span className="font-normal text-muted">(optional)</span></label>
+          <textarea
+            id="description"
+            className="input"
+            maxLength={4000}
+            value={values.description}
+            onChange={(e) => set("description", e.target.value)}
+            placeholder="Vendor, purpose, who it was for — anything that helps approval."
+          />
+        </div>
+      </div>
+
+      <div className="space-y-4">
+        <div className="card p-5">
+          <p className="label">Bills &amp; receipts</p>
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragging(false);
+              addFiles(e.dataTransfer.files);
+            }}
+            onClick={() => fileInput.current?.click()}
+            className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed px-4 py-8 text-center transition ${
+              dragging ? "border-crimson bg-crimson/5" : "border-ink/20 hover:border-ink/50"
+            }`}
+          >
+            <span className="display text-xl">Add files</span>
+            <span className="mt-1 text-xs text-muted">Drop here or tap to choose. Photos are compressed automatically.</span>
+            <input
+              ref={fileInput}
+              type="file"
+              multiple
+              accept={ACCEPT}
+              className="hidden"
+              onChange={(e) => {
+                if (e.target.files) addFiles(e.target.files);
+                e.target.value = "";
+              }}
+            />
+          </div>
+
+          {(existing.length > 0 || files.length > 0) && (
+            <ul className="mt-4 space-y-2">
+              {existing.map((a) => (
+                <li key={a.id} className="flex items-center justify-between gap-2 rounded-lg bg-paper px-3 py-2 text-sm">
+                  <span className="min-w-0 truncate">{a.file_name}</span>
+                  <span className="flex shrink-0 items-center gap-2 text-xs text-muted">
+                    {fileSize(a.size_bytes)}
+                    <button type="button" onClick={() => deleteExisting(a)} className="text-crimson hover:underline">Remove</button>
+                  </span>
+                </li>
+              ))}
+              {files.map((p) => (
+                <li key={p.key} className="flex items-center justify-between gap-2 rounded-lg bg-paper px-3 py-2 text-sm">
+                  <span className="min-w-0 truncate">{p.file.name}</span>
+                  <span className="flex shrink-0 items-center gap-2 text-xs text-muted">
+                    {fileSize(p.file.size)}
+                    <button type="button" onClick={() => setFiles((f) => f.filter((x) => x.key !== p.key))} className="text-crimson hover:underline">
+                      Remove
+                    </button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="hint">Images are resized &amp; compressed before upload. PDFs and documents up to 5 MB.</p>
+        </div>
+
+        {error && <p className="rounded-xl border border-crimson/30 bg-crimson/5 px-4 py-3 text-sm text-crimson-dark">{error}</p>}
+
+        <button type="submit" disabled={busy} className="btn btn-crimson w-full py-3 text-[15px]">
+          {progress ?? submitLabel ?? (mode === "create" ? "Submit for approval" : "Save changes")} {!busy && <span aria-hidden>→</span>}
+        </button>
+        <button type="button" onClick={() => router.back()} className="btn btn-ghost w-full" disabled={busy}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
