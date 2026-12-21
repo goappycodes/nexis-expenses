@@ -1,3 +1,4 @@
+import { ExpensePanel, SplitView } from "@/components/ExpenseDetail";
 import { ExpenseTable } from "@/components/ExpenseTable";
 import { FilterBar, Pagination, toQuery } from "@/components/FilterBar";
 import { EmptyState } from "@/components/ui";
@@ -43,6 +44,17 @@ export async function ExpenseList({ base, filters, ownerId }: { base: string; fi
   const byStatus = (s: string) => sumAmount(rows.filter((r) => r.status === s));
   const query = toQuery(filters);
 
+  // ?view=<id> opens that expense in a panel beside the list; filters and page are kept.
+  const keep = new URLSearchParams(query);
+  if (page > 1) keep.set("page", String(page));
+  const closeHref = `${base}${keep.size ? `?${keep}` : ""}`;
+  const hrefFor = (id: string) => {
+    const sp = new URLSearchParams(keep);
+    sp.set("view", id);
+    return `${base}?${sp}`;
+  };
+  const view = filters.view && profile ? filters.view : undefined;
+
   return (
     <>
       <FilterBar
@@ -69,8 +81,9 @@ export async function ExpenseList({ base, filters, ownerId }: { base: string; fi
         </span>
       </div>
 
+      <SplitView panel={view && profile ? <ExpensePanel id={view} profile={profile} closeHref={closeHref} /> : undefined}>
       {visible.length ? (
-        <ExpenseTable rows={visible} showMember={!ownerId} />
+        <ExpenseTable rows={visible} showMember={!ownerId} hrefFor={hrefFor} activeId={view} compact={!!view} />
       ) : (
         <EmptyState
           title="Nothing here"
@@ -79,6 +92,7 @@ export async function ExpenseList({ base, filters, ownerId }: { base: string; fi
         />
       )}
       <Pagination base={base} filters={filters} page={page} pages={pages} />
+      </SplitView>
     </>
   );
 }

@@ -29,6 +29,8 @@ export type ExpenseFilters = {
   max?: string;
   sort?: string;
   page?: string;
+  /** Expense open in the side panel; not a filter. */
+  view?: string;
 };
 
 export const SORTS: Record<string, { column: string; ascending: boolean; label: string }> = {

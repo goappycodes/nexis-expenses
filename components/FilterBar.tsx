@@ -22,7 +22,7 @@ export function FilterBar({
   vendors?: { id: string; name: string }[];
   exportHref?: string;
 }) {
-  const active = Object.entries(filters).some(([k, v]) => v && !["page", "sort"].includes(k));
+  const active = Object.entries(filters).some(([k, v]) => v && !["page", "sort", "view"].includes(k));
   return (
     <form action={action} method="get" className="card mb-6 p-4 sm:p-5">
       <div className="flex flex-col gap-3 sm:flex-row">
@@ -161,5 +161,5 @@ export function Pagination({ base, filters, page, pages }: { base: string; filte
 }
 
 export function toQuery(filters: ExpenseFilters) {
-  return new URLSearchParams(Object.entries(filters).filter(([k, v]) => v && k !== "page") as [string, string][]).toString();
+  return new URLSearchParams(Object.entries(filters).filter(([k, v]) => v && k !== "page" && k !== "view") as [string, string][]).toString();
 }

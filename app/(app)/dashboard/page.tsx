@@ -144,7 +144,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           )}
         </div>
         {visible.length ? (
-          <ExpenseTable rows={visible.slice(0, 8)} />
+          <ExpenseTable rows={visible.slice(0, 8)} hrefFor={(id) => `${staff || headed.length ? "/records" : "/expenses"}?view=${id}`} />
         ) : (
           <EmptyState
             title="No expenses yet"

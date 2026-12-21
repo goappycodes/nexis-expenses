@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ExpensePanel, SplitView } from "@/components/ExpenseDetail";
 import { PayoutGroup, type PayTo } from "@/components/PayoutGroup";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { requireProfile } from "@/lib/auth";
@@ -9,8 +10,9 @@ import type { ExpenseRow, PayoutDetails, Vendor } from "@/lib/types";
 
 export const metadata = { title: "Pay" };
 
-export default async function PayoutsPage() {
-  await requireProfile(["accounts"]);
+export default async function PayoutsPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
+  const { view } = await searchParams;
+  const profile = await requireProfile(["accounts"]);
   const supabase = await createClient();
   const rows = await fetchAllExpenses(supabase, { status: "approved", sort: "date_asc" });
 
@@ -46,6 +48,12 @@ export default async function PayoutsPage() {
   const today = todayIST();
   const vendorCount = sorted.filter(([, g]) => g.kind === "vendor").length;
 
+  // After paying one from the panel, open the next unpaid expense in the same order as on screen.
+  const ordered = sorted.flatMap(([, g]) => g.rows);
+  const at = view ? ordered.findIndex((r) => r.id === view) : -1;
+  const next = at >= 0 ? (ordered[at + 1] ?? ordered[at - 1]) : undefined;
+  const doneHref = next ? `/payouts?view=${next.id}` : "/payouts";
+
   return (
     <>
       <PageHeader
@@ -63,15 +71,17 @@ export default async function PayoutsPage() {
         }
         actions={<Link href="/payouts/history" className="btn btn-ghost">Payment history</Link>}
       />
-      {sorted.length ? (
-        <div className="space-y-6">
-          {sorted.map(([key, g]) => (
-            <PayoutGroup key={key} kind={g.kind} name={g.name} email={g.email} rows={g.rows} payout={g.payout} today={today} />
-          ))}
-        </div>
-      ) : (
-        <EmptyState title="Nothing to pay" body="Approved expenses appear here, grouped by the person or vendor to be paid." />
-      )}
+      <SplitView panel={view ? <ExpensePanel id={view} profile={profile} closeHref="/payouts" doneHref={doneHref} /> : undefined}>
+        {sorted.length ? (
+          <div className="space-y-5">
+            {sorted.map(([key, g]) => (
+              <PayoutGroup key={key} kind={g.kind} name={g.name} email={g.email} rows={g.rows} payout={g.payout} today={today} activeId={view} stacked={!!view} />
+            ))}
+          </div>
+        ) : (
+          <EmptyState title="Nothing to pay" body="Approved expenses appear here, grouped by the person or vendor to be paid." />
+        )}
+      </SplitView>
     </>
   );
 }

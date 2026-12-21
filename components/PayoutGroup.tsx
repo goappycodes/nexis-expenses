@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { PanelLink } from "@/components/PanelLink";
 import { useMemo, useState } from "react";
 import { ReimburseForm } from "@/components/ExpenseActions";
 import { date, maskAccount, money, PAYOUT_LABEL } from "@/lib/format";
@@ -15,7 +15,26 @@ export type PayTo = {
   ifsc: string | null;
 };
 
-export function PayoutGroup({ name, email, kind, rows, payout, today }: { name: string; email: string; kind: "self" | "vendor"; rows: ExpenseRow[]; payout: PayTo | null; today: string }) {
+export function PayoutGroup({
+  name,
+  email,
+  kind,
+  rows,
+  payout,
+  today,
+  activeId,
+  stacked = false,
+}: {
+  name: string;
+  email: string;
+  kind: "self" | "vendor";
+  rows: ExpenseRow[];
+  payout: PayTo | null;
+  today: string;
+  activeId?: string;
+  /** Narrow layout, used while the expense panel is open beside the list. */
+  stacked?: boolean;
+}) {
   const [selected, setSelected] = useState<Set<string>>(new Set(rows.map((r) => r.id)));
   const total = useMemo(() => rows.filter((r) => selected.has(r.id)).reduce((s, r) => s + Number(r.amount), 0), [rows, selected]);
 
@@ -37,26 +56,26 @@ export function PayoutGroup({ name, email, kind, rows, payout, today }: { name: 
         </div>
         <p className="display text-3xl tabular-nums text-crimson">{money(rows.reduce((s, r) => s + Number(r.amount), 0))}</p>
       </header>
-      <div className="grid gap-0 lg:grid-cols-[1fr_340px]">
-        <div className="p-5">
+      <div className={`grid gap-0 ${stacked ? "" : "lg:grid-cols-[1fr_340px]"}`}>
+        <div className="px-5 py-3">
           <ul className="divide-y divide-line-soft">
             {rows.map((e) => (
-              <li key={e.id} className="flex items-center gap-3 py-2.5">
+              <li key={e.id} className={`-mx-2 flex items-center gap-3 rounded-lg px-2 py-2 ${e.id === activeId ? "bg-crimson/[0.06]" : ""}`}>
                 <input type="checkbox" checked={selected.has(e.id)} onChange={() => toggle(e.id)} className="h-4 w-4 accent-[#ef3a5d]" aria-label={`Include ${e.ref}`} />
-                <Link href={`/expenses/${e.id}`} className="min-w-0 flex-1 hover:text-crimson">
+                <PanelLink href={`/payouts?view=${e.id}`} active={e.id === activeId} className="block min-w-0 flex-1 hover:text-crimson">
                   <span className="block truncate text-sm font-medium">{e.title}</span>
                   <span className="text-xs text-muted">
                     {e.ref} · {date(e.expense_date)} · {e.category_name}
                     {kind === "vendor" ? ` · raised by ${e.member_name}` : ""}
                     {e.approved_by_name ? ` · approved by ${e.approved_by_name}` : ""}
                   </span>
-                </Link>
+                </PanelLink>
                 <span className="shrink-0 text-sm font-semibold tabular-nums">{money(e.amount)}</span>
               </li>
             ))}
           </ul>
         </div>
-        <div className="border-t border-line p-5 lg:border-t-0 lg:border-l">
+        <div className={`border-t border-line p-5 ${stacked ? "" : "lg:border-t-0 lg:border-l"}`}>
           <p className="kicker">Pay to</p>
           {payout ? (
             <dl className="mt-2 space-y-1.5 text-sm">

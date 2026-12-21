@@ -7,7 +7,8 @@ import { approveExpenses, rejectExpense, reimburseExpenses, withdrawExpense } fr
 import { money } from "@/lib/format";
 import type { PayoutMethod } from "@/lib/types";
 
-function useAction() {
+/** Runs a server action; on success goes to `doneHref` (e.g. the next expense in a queue) or refreshes in place. */
+function useAction(doneHref?: string) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -18,7 +19,8 @@ function useAction() {
       if (!res.ok) setError(res.error ?? "Something went wrong.");
       else {
         onOk?.();
-        router.refresh();
+        if (doneHref) router.replace(doneHref, { scroll: false });
+        else router.refresh();
       }
     });
   };
@@ -54,8 +56,8 @@ export function OwnerActions({ id, status }: { id: string; status: string }) {
   );
 }
 
-export function ApproverActions({ id, status, amount }: { id: string; status: "submitted" | "approved"; amount: number }) {
-  const { pending, error, run } = useAction();
+export function ApproverActions({ id, status, amount, doneHref }: { id: string; status: "submitted" | "approved"; amount: number; doneHref?: string }) {
+  const { pending, error, run } = useAction(doneHref);
   const [mode, setMode] = useState<"idle" | "reject">("idle");
   const [note, setNote] = useState("");
   const [reason, setReason] = useState("");
@@ -114,6 +116,7 @@ export function ReimburseForm({
   today,
   compact = false,
   onDone,
+  doneHref,
 }: {
   ids: string[];
   total: number;
@@ -121,8 +124,9 @@ export function ReimburseForm({
   today: string;
   compact?: boolean;
   onDone?: () => void;
+  doneHref?: string;
 }) {
-  const { pending, error, run } = useAction();
+  const { pending, error, run } = useAction(doneHref);
   const [method, setMethod] = useState<PayoutMethod>(defaultMethod);
   const [paidOn, setPaidOn] = useState(today);
   const [reference, setReference] = useState("");
