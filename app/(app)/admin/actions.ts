@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireProfile } from "@/lib/auth";
 import { appUrl, sendPlainEmail } from "@/lib/email";
-import { ROLE_LABEL } from "@/lib/format";
+import { ROLE_LABEL, currentFY } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionState, Role } from "@/lib/types";
@@ -96,7 +96,8 @@ export async function addCategory(_prev: ActionState, formData: FormData): Promi
   const name = String(formData.get("name") || "").trim().slice(0, 80);
   if (name.length < 2) return { error: "Enter a category name." };
   const supabase = await createClient();
-  const { error } = await supabase.from("categories").insert({ name });
+  const [budget_start, budget_end] = currentFY();
+  const { error } = await supabase.from("categories").insert({ name, budget_start, budget_end });
   if (error) return { error: error.code === "23505" ? "That category already exists." : error.message };
   revalidatePath("/admin/setup");
   return { ok: true, message: `Added “${name}”.` };
@@ -127,6 +128,7 @@ function parseBudget(raw: FormDataEntryValue | string | number | null | undefine
 
 type LookupPatch = {
   name?: string;
+  description?: string | null;
   active?: boolean;
   event_date?: string | null;
   category_id?: string | null;
@@ -155,6 +157,7 @@ export async function updateLookup(table: "categories" | "events", id: string, p
     if (patch.event_date !== undefined) clean.event_date = day(patch.event_date);
     if (patch.category_id !== undefined) clean.category_id = patch.category_id || null;
   } else {
+    if (patch.description !== undefined) clean.description = patch.description?.trim().slice(0, 400) || null;
     if (patch.budget_start !== undefined) clean.budget_start = day(patch.budget_start);
     if (patch.budget_end !== undefined) clean.budget_end = day(patch.budget_end);
     if (clean.budget_start && clean.budget_end && String(clean.budget_start) > String(clean.budget_end))

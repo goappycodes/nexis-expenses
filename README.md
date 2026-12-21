@@ -1,6 +1,6 @@
 # NEXIS Expenses
 
-Expense submission, approval and reimbursement for the NEXIS team. Next.js 16 (App Router) + Supabase (Postgres, Auth, Storage) + Resend, styled with the nexisschool.com design system.
+Petty-expense submission, approval and payment for the NEXIS team (day-to-day spends; salaries, rent, security and large purchases stay outside it). Next.js 16 (App Router) + Supabase (Postgres, Auth, Storage) + Resend, styled with the nexisschool.com design system.
 
 ## How it works
 

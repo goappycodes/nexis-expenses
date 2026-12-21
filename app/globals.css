@@ -115,6 +115,11 @@
     padding: 0.35rem 0.85rem;
     font-size: 0.78rem;
   }
+  .btn-xs {
+    min-height: 26px;
+    padding: 0.15rem 0.6rem;
+    font-size: 0.72rem;
+  }
 
   .card {
     background: #fff;
@@ -165,7 +170,7 @@
   .table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.86rem;
+    font-size: 0.84rem;
   }
   .table th {
     text-align: left;
@@ -174,18 +179,24 @@
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--color-muted);
-    padding: 0.7rem 0.9rem;
+    padding: 0.5rem 0.75rem;
     border-bottom: 1px solid var(--color-line);
     white-space: nowrap;
     background: var(--color-paper);
   }
   .table td {
-    padding: 0.8rem 0.9rem;
+    padding: 0.5rem 0.75rem;
     border-bottom: 1px solid var(--color-line-soft);
     vertical-align: middle;
   }
   .table tbody tr:last-child td {
     border-bottom: 0;
+  }
+  .table td.num,
+  .table th.num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
   .table tbody tr.row-link:hover td {
     background: var(--color-paper);

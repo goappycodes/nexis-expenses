@@ -16,7 +16,7 @@ export const getCurrentProfile = cache(async (): Promise<Profile | null> => {
 
 export async function requireProfile(roles?: Role[]): Promise<Profile> {
   const profile = await getCurrentProfile();
-  if (!profile) redirect("/login");
+  if (!profile) redirect("/login?error=account");
   if (!profile.active) redirect("/login?error=inactive");
   if (roles && !roles.includes(profile.role)) redirect("/dashboard");
   return profile;

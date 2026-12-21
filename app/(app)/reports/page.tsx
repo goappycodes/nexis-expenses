@@ -131,13 +131,13 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         <Stat label="Reimbursed" value={money(sumAmount(reimbursed), { short: true })} sub={`${reimbursed.length} paid`} />
       </div>
 
-      <section className="mt-8">
-        <h2 className="display mb-4 text-2xl">Budget vs spend</h2>
+      <section className="mt-6">
+        <h2 className="display mb-2 text-xl">Budget vs spend</h2>
         <BudgetGrid lines={budgetLines} />
         {eventLines.length > 0 && (
           <>
-            <h3 className="kicker mb-3 mt-6">Events</h3>
-            <BudgetGrid lines={eventLines} />
+            <h3 className="kicker mb-2 mt-4">Events</h3>
+            <BudgetGrid lines={eventLines} label="Event" />
           </>
         )}
       </section>

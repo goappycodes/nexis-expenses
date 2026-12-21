@@ -21,7 +21,7 @@ const FIELDS: [keyof VendorInput, string, React.InputHTMLAttributes<HTMLInputEle
 
 function VendorFields({ value, onChange }: { value: VendorInput; onChange: (v: VendorInput) => void }) {
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
       {FIELDS.map(([key, placeholder, extra]) => (
         <input
           key={key}
@@ -34,7 +34,7 @@ function VendorFields({ value, onChange }: { value: VendorInput; onChange: (v: V
         />
       ))}
       <input
-        className="input sm:col-span-2 lg:col-span-3"
+        className="input sm:col-span-2 lg:col-span-2"
         placeholder="Notes (what they supply, payment terms…)"
         value={value.notes ?? ""}
         onChange={(e) => onChange({ ...value, notes: e.target.value })}
@@ -56,8 +56,8 @@ export function AddVendor() {
       </button>
     );
   return (
-    <div className="card w-full p-5">
-      <p className="kicker mb-4">New vendor</p>
+    <div className="card w-full p-4">
+      <p className="kicker mb-3">New vendor</p>
       <VendorFields value={draft} onChange={setDraft} />
       {msg && <p className={`mt-3 text-sm ${msg.ok ? "text-emerald-700" : "text-crimson-dark"}`}>{msg.text}</p>}
       <div className="mt-4 flex gap-2">
@@ -110,55 +110,54 @@ export function VendorRow({ vendor, canEdit, canSeeBank, spent, count }: { vendo
       router.refresh();
     });
 
-  return (
-    <li className={`card p-5 ${vendor.active ? "" : "opacity-60"}`}>
-      {editing ? (
-        <>
+  if (editing)
+    return (
+      <tr>
+        <td colSpan={6} className="bg-paper">
           <VendorFields value={draft} onChange={setDraft} />
-          {error && <p className="mt-3 text-sm text-crimson-dark">{error}</p>}
-          <div className="mt-4 flex gap-2">
+          {error && <p className="mt-2 text-sm text-crimson-dark">{error}</p>}
+          <div className="mt-3 flex gap-2">
             <button className="btn btn-sm" disabled={pending} onClick={() => save()}>{pending ? "Saving…" : "Save"}</button>
             <button className="btn btn-ghost btn-sm" onClick={() => setEditing(false)}>Cancel</button>
           </div>
-        </>
-      ) : (
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0">
-            <p className="display text-2xl">
-              {vendor.name} {!vendor.active && <span className="text-sm text-muted">(hidden)</span>}
-            </p>
-            <p className="mt-1 text-sm text-muted">
-              {[vendor.contact_name, vendor.phone, vendor.email, vendor.gstin && `GSTIN ${vendor.gstin}`].filter(Boolean).join(" · ") || "No contact details"}
-            </p>
-            <p className="mt-2 text-sm">
-              {vendor.upi_id && <span className="mr-4">UPI <strong className="select-all">{vendor.upi_id}</strong></span>}
-              {vendor.account_number && (
-                <span>
-                  A/c <strong className="select-all">{canSeeBank ? vendor.account_number : maskAccount(vendor.account_number)}</strong> · {vendor.ifsc}
-                  {vendor.account_holder && ` · ${vendor.account_holder}`}
-                  {vendor.bank_name && ` · ${vendor.bank_name}`}
-                </span>
-              )}
-              {!vendor.upi_id && !vendor.account_number && <span className="text-amber-700">No payment details yet</span>}
-            </p>
-            {vendor.notes && <p className="mt-2 text-sm text-ink-2">{vendor.notes}</p>}
-          </div>
-          <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
-            <p className="text-sm tabular-nums">
-              <strong>{money(spent, { short: true })}</strong> <span className="text-muted">· {count} expense{count === 1 ? "" : "s"}</span>
-            </p>
-            {canEdit && (
-              <div className="flex gap-1.5">
-                <button className="btn btn-ghost btn-sm" onClick={() => setEditing(true)}>Edit</button>
-                <button className="btn btn-ghost btn-sm" disabled={pending} onClick={() => save({ active: !vendor.active })}>
-                  {vendor.active ? "Hide" : "Show"}
-                </button>
-              </div>
-            )}
-            {error && <p className="text-xs text-crimson-dark">{error}</p>}
-          </div>
-        </div>
-      )}
-    </li>
+        </td>
+      </tr>
+    );
+
+  const contact = [vendor.contact_name, vendor.phone].filter(Boolean).join(" · ");
+  return (
+    <tr className={vendor.active ? "" : "opacity-50"}>
+      <td className="min-w-[180px]">
+        <p className="font-medium">
+          {vendor.name} {!vendor.active && <span className="text-xs font-normal text-muted">(hidden)</span>}
+        </p>
+        {vendor.gstin && <p className="text-xs text-muted">GSTIN {vendor.gstin}</p>}
+      </td>
+      <td className="max-w-[340px] text-ink-2">{vendor.notes || <span className="text-muted">—</span>}</td>
+      <td className="whitespace-nowrap text-ink-2">{contact || <span className="text-muted">—</span>}</td>
+      <td className="whitespace-nowrap">
+        {vendor.upi_id && <p className="select-all">{vendor.upi_id}</p>}
+        {vendor.account_number && (
+          <p className="text-xs text-muted">
+            A/c {canSeeBank ? vendor.account_number : maskAccount(vendor.account_number)} · {vendor.ifsc}
+          </p>
+        )}
+        {!vendor.upi_id && !vendor.account_number && <span className="text-xs text-amber-700">Not added</span>}
+      </td>
+      <td className="num">
+        {money(spent, { short: true })} <span className="text-xs text-muted">· {count}</span>
+      </td>
+      <td className="whitespace-nowrap text-right">
+        {canEdit && (
+          <span className="inline-flex gap-1">
+            <button className="btn btn-ghost btn-xs" onClick={() => setEditing(true)}>Edit</button>
+            <button className="btn btn-ghost btn-xs" disabled={pending} onClick={() => save({ active: !vendor.active })}>
+              {vendor.active ? "Hide" : "Show"}
+            </button>
+          </span>
+        )}
+        {error && <p className="text-xs text-crimson-dark">{error}</p>}
+      </td>
+    </tr>
   );
 }

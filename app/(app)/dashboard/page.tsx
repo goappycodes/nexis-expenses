@@ -53,10 +53,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   return (
     <>
-      <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <header className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="kicker">Overview · {scopeLabel || "Your expenses"}</p>
-          <h1 className="display mt-2 text-4xl sm:text-6xl">
+          <h1 className="display mt-1 text-3xl sm:text-4xl">
             Hello, <span className="serif-em text-crimson">{firstName}</span>.
           </h1>
         </div>
@@ -67,7 +67,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         )}
       </header>
 
-      <div className="mb-6 space-y-3">
+      <div className="mb-4 space-y-2">
         {sp.welcome && <Notice tone="success">You&apos;re all set. Welcome to NEXIS Expenses.</Notice>}
         {!staff && !headed.length && (
           <Notice tone="warn">You haven&apos;t been made head of a category yet. Ask Ritesh or Aman to assign you one under Team.</Notice>
@@ -89,11 +89,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       {queue && queue.count > 0 && (
         <Link
           href={queue.href}
-          className="mb-8 flex flex-col gap-3 rounded-2xl bg-ink p-6 text-white transition hover:-translate-y-0.5 sm:flex-row sm:items-center sm:justify-between sm:p-8"
+          className="mb-5 flex flex-col gap-3 rounded-xl bg-ink px-5 py-4 text-white transition hover:-translate-y-0.5 sm:flex-row sm:items-center sm:justify-between"
         >
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-crimson">{queue.label}</p>
-            <p className="display mt-2 text-4xl tabular-nums sm:text-5xl">{money(queue.total, { short: true })}</p>
+            <p className="display mt-1 text-3xl tabular-nums">{money(queue.total, { short: true })}</p>
             <p className="mt-1 text-sm text-white/60">
               {queue.count} expense{queue.count === 1 ? "" : "s"}
             </p>
@@ -105,9 +105,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       )}
 
       {(staff || headed.length > 0) && (
-        <section className="mb-10">
-          <div className="mb-4 flex items-end justify-between">
-            <h2 className="display text-2xl">Budgets</h2>
+        <section className="mb-6">
+          <div className="mb-2 flex items-end justify-between">
+            <h2 className="display text-xl">Budgets</h2>
             {profile.role === "approver" && (
               <Link href="/admin/setup" className="text-sm font-semibold text-crimson hover:underline">Set budgets →</Link>
             )}
@@ -115,8 +115,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <BudgetGrid lines={budgets} />
           {eventLines.length > 0 && (
             <>
-              <h3 className="kicker mb-3 mt-6">Event budgets</h3>
-              <BudgetGrid lines={eventLines} />
+              <h3 className="kicker mb-2 mt-4">Event budgets</h3>
+              <BudgetGrid lines={eventLines} label="Event" />
             </>
           )}
         </section>
@@ -133,9 +133,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         />
       </div>
 
-      <section className="mt-10">
-        <div className="mb-4 flex items-end justify-between">
-          <h2 className="display text-2xl">{staff ? "Latest expenses" : headed.length ? "Latest in your categories" : "Your expenses"}</h2>
+      <section className="mt-6">
+        <div className="mb-2 flex items-end justify-between">
+          <h2 className="display text-xl">{staff ? "Latest expenses" : headed.length ? "Latest in your categories" : "Your expenses"}</h2>
           {visible.length > 0 && (
             <Link href={staff || headed.length ? "/records" : "/expenses"} className="text-sm font-semibold text-crimson hover:underline">
               See all →

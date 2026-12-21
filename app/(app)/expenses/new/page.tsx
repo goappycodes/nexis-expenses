@@ -22,7 +22,7 @@ export default async function NewExpensePage() {
       <PageHeader
         kicker="Submit"
         title={<>New <span className="serif-em text-crimson">expense</span></>}
-        description="Log what was spent or what needs paying, attach the bill, and it goes to the approvers."
+        description="For petty expenses: log what was spent or what needs paying, attach the bill, and it goes to Ritesh or Aman for approval."
       />
       {!categories.length ? (
         <EmptyState title="No category assigned yet" body="You can add expenses once an approver makes you head of a category (Events, Campus Life, VON or Academics)." />

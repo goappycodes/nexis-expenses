@@ -7,6 +7,8 @@ import { ACCEPT, MAX_FILES, prepareFile, safeStorageName } from "@/lib/compress"
 import { fileSize } from "@/lib/format";
 import { saveExpense, removeAttachment, type AttachmentInput } from "@/app/(app)/expenses/actions";
 import { VendorPicker } from "@/components/VendorPicker";
+
+const PETTY_LIMIT = 15000;
 import type { Attachment, Category, EventItem, Payee, SpendMethod } from "@/lib/types";
 
 type Initial = {
@@ -118,8 +120,8 @@ export function ExpenseForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className="grid gap-6 lg:grid-cols-[1fr_320px]">
-      <div className="card space-y-6 p-6 sm:p-8">
+    <form onSubmit={onSubmit} className="grid gap-4 lg:grid-cols-[1fr_300px]">
+      <div className="card space-y-4 p-5">
         <div>
           <label className="label" htmlFor="title">What was the expense?</label>
           <input
@@ -134,7 +136,7 @@ export function ExpenseForm({
           />
         </div>
 
-        <div className="grid gap-6 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="label" htmlFor="amount">Amount (₹)</label>
             <div className="relative">
@@ -149,6 +151,11 @@ export function ExpenseForm({
                 placeholder="0.00"
               />
             </div>
+            {Number(values.amount.replace(/,/g, "")) > PETTY_LIMIT && (
+              <p className="hint text-amber-700">
+                This app is for petty expenses. Bigger spends usually go through Ritesh or Aman first; you can still submit it here.
+              </p>
+            )}
           </div>
           <div>
             <label className="label" htmlFor="expense_date">Expense date</label>
@@ -185,6 +192,9 @@ export function ExpenseForm({
               <option key={c.id} value={c.id}>{c.name}</option>
             ))}
           </select>
+          {categories.find((c) => c.id === values.category_id)?.description && (
+            <p className="hint">{categories.find((c) => c.id === values.category_id)!.description}</p>
+          )}
         </div>
 
         <fieldset>
@@ -208,7 +218,7 @@ export function ExpenseForm({
           </div>
         </fieldset>
 
-        <div className="grid gap-6 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2">
           {values.payee === "self" && (
             <fieldset>
               <legend className="label">You paid using</legend>

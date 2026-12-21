@@ -36,6 +36,12 @@ export async function updateSession(request: NextRequest) {
   }
 
   if (signedIn && path === "/login") {
+    // Arriving with an error means the session belongs to a deleted or deactivated account:
+    // sign it out here instead of bouncing back to /dashboard (which would loop).
+    if (request.nextUrl.searchParams.get("error")) {
+      await supabase.auth.signOut({ scope: "local" });
+      return response;
+    }
     const url = request.nextUrl.clone();
     url.pathname = "/dashboard";
     url.search = "";

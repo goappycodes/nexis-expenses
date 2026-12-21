@@ -11,7 +11,7 @@ export function AuthShell({ kicker, title, intro, children }: { kicker: string; 
             Spend it. <span className="serif-em text-crimson">Log it.</span> Get it back.
           </h1>
           <p className="mt-6 max-w-lg text-base leading-7 text-white/60 sm:text-lg">
-            Submit team expenses with receipts, get them approved, and see exactly when you&apos;re reimbursed.
+            Petty expenses for every NEXIS team: log the bill, get it approved, and see exactly when you or the vendor are paid.
           </p>
           <ol className="mt-10 grid max-w-md grid-cols-3 gap-3 text-xs text-white/50">
             {["Submit", "Approve", "Reimburse"].map((s, i) => (

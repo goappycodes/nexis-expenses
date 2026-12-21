@@ -37,7 +37,7 @@ export default async function VendorsPage({ searchParams }: { searchParams: Prom
         description="Shops and suppliers NEXIS pays. Add their UPI or bank details so accounts can pay them directly."
         actions={<AddVendor />}
       />
-      <form method="get" className="mb-6 flex flex-col gap-2 sm:flex-row">
+      <form method="get" className="mb-4 flex flex-col gap-2 sm:flex-row">
         <input name="q" defaultValue={sp.q} className="input" placeholder="Search name, contact, phone, GSTIN, UPI…" />
         <label className="flex items-center gap-2 whitespace-nowrap px-2 text-sm text-muted">
           <input type="checkbox" name="hidden" value="1" defaultChecked={Boolean(sp.hidden)} className="accent-[#ef3a5d]" /> Show hidden
@@ -46,13 +46,27 @@ export default async function VendorsPage({ searchParams }: { searchParams: Prom
         {(sp.q || sp.hidden) && <Link href="/vendors" className="btn btn-ghost">Clear</Link>}
       </form>
       {vendors.length ? (
-        <ul className="space-y-3">
-          {vendors.map((v) => {
-            const t = totals.get(v.id) ?? { spent: 0, count: 0 };
-            const canEdit = staff || v.created_by === profile.id;
-            return <VendorRow key={v.id} vendor={v} canEdit={canEdit} canSeeBank={canEdit} spent={t.spent} count={t.count} />;
-          })}
-        </ul>
+        <div className="card overflow-x-auto">
+          <table className="table min-w-[900px]">
+            <thead>
+              <tr>
+                <th>Vendor ({vendors.length})</th>
+                <th>Supplies</th>
+                <th>Contact</th>
+                <th>UPI / bank</th>
+                <th className="num">Spent · count</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {vendors.map((v) => {
+                const t = totals.get(v.id) ?? { spent: 0, count: 0 };
+                const canEdit = staff || v.created_by === profile.id;
+                return <VendorRow key={v.id} vendor={v} canEdit={canEdit} canSeeBank={canEdit} spent={t.spent} count={t.count} />;
+              })}
+            </tbody>
+          </table>
+        </div>
       ) : (
         <EmptyState title={term ? "No matching vendors" : "No vendors yet"} body="Add one here, or while submitting an expense." />
       )}

@@ -30,6 +30,7 @@ export type Category = {
   name: string;
   active: boolean;
   sort_order: number;
+  description?: string | null;
   budget?: number | null;
   budget_start?: string | null;
   budget_end?: string | null;

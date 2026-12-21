@@ -22,23 +22,55 @@ export default async function SetupPage() {
         title={<>Categories, events &amp; <span className="serif-em text-crimson">budgets</span></>}
         description="Set a budget per category for a period (default: this financial year) and per event. Spend counts everything submitted, approved or paid; rejected and withdrawn expenses don't count."
       />
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section className="card p-5 sm:p-6">
-          <p className="kicker mb-4">Categories ({categories.length})</p>
-          <AddCategoryForm />
-          <ul className="mt-2 divide-y divide-line-soft">
-            {categories.map((c) => <CategoryRow key={c.id} item={c} spent={catSpend.get(c.id) ?? 0} />)}
-          </ul>
-        </section>
-        <section className="card p-5 sm:p-6">
-          <p className="kicker mb-4">Events ({events.length})</p>
+      <section className="mb-6">
+        <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
+          <h2 className="display text-xl">Categories ({categories.length})</h2>
+          <div className="w-full sm:w-80"><AddCategoryForm /></div>
+        </div>
+        <div className="card overflow-x-auto">
+          <table className="table min-w-[760px]">
+            <thead>
+              <tr>
+                <th>Category</th>
+                <th>Budget period</th>
+                <th className="num">Budget</th>
+                <th className="num">Spent in period</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {categories.map((c) => <CategoryRow key={c.id} item={c} spent={catSpend.get(c.id) ?? 0} />)}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section>
+        <h2 className="display mb-2 text-xl">Events ({events.length})</h2>
+        <div className="card mb-2 p-3">
           <AddEventForm categories={activeCats} />
-          <ul className="mt-2 divide-y divide-line-soft">
-            {events.map((e) => <EventRow key={e.id} item={e} categories={activeCats} spent={evSpend.get(e.id) ?? 0} />)}
-            {!events.length && <li className="py-3 text-sm text-muted">No events yet.</li>}
-          </ul>
-        </section>
-      </div>
+        </div>
+        <div className="card overflow-x-auto">
+          <table className="table min-w-[760px]">
+            <thead>
+              <tr>
+                <th>Event</th>
+                <th>Category</th>
+                <th>Date</th>
+                <th className="num">Budget</th>
+                <th className="num">Spent</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {events.map((e) => <EventRow key={e.id} item={e} categories={activeCats} spent={evSpend.get(e.id) ?? 0} />)}
+              {!events.length && (
+                <tr><td colSpan={6} className="text-muted">No events yet.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </>
   );
 }

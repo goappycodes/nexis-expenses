@@ -61,7 +61,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="min-h-screen">
       <Sidebar items={items} user={{ name: profile.full_name || profile.email, role: roleLabel, initials: initials(profile.full_name || profile.email) }} />
       <main className="lg:pl-64">
-        <div className="mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-12">{children}</div>
+        <div className="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-8">{children}</div>
       </main>
     </div>
   );

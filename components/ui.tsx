@@ -31,10 +31,10 @@ export function PageHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <header className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
         {kicker && <p className="kicker">{kicker}</p>}
-        <h1 className="display mt-2 text-4xl sm:text-5xl">{title}</h1>
+        <h1 className="display mt-1 text-3xl sm:text-4xl">{title}</h1>
         {description && <p className="mt-3 max-w-2xl text-[15px] leading-6 text-muted">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -44,7 +44,7 @@ export function PageHeader({
 
 export function EmptyState({ title, body, action }: { title: string; body?: string; action?: { href: string; label: string } }) {
   return (
-    <div className="card flex flex-col items-start gap-3 px-6 py-12 sm:items-center sm:text-center">
+    <div className="card flex flex-col items-start gap-2 px-5 py-8 sm:items-center sm:text-center">
       <p className="display text-2xl">{title}</p>
       {body && <p className="max-w-md text-sm text-muted">{body}</p>}
       {action && (
@@ -58,9 +58,9 @@ export function EmptyState({ title, body, action }: { title: string; body?: stri
 
 export function Stat({ label, value, sub, accent }: { label: string; value: React.ReactNode; sub?: React.ReactNode; accent?: boolean }) {
   return (
-    <div className={`card p-5 ${accent ? "border-crimson/30 bg-crimson/[0.03]" : ""}`}>
+    <div className={`card px-4 py-3 ${accent ? "border-crimson/30 bg-crimson/[0.03]" : ""}`}>
       <p className="kicker">{label}</p>
-      <p className="display mt-3 text-3xl tabular-nums">{value}</p>
+      <p className="display mt-1 text-2xl tabular-nums">{value}</p>
       {sub && <p className="mt-1.5 text-xs text-muted">{sub}</p>}
     </div>
   );
