@@ -17,6 +17,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const staff = isStaff(profile);
   const headed = (await getHeadedCategories(profile.id)).filter((c) => c.active);
   const headedIds = new Set(headed.map((c) => c.id));
+  const canFile = staff || headed.length > 0;
 
   // RLS already limits rows: staff see everything, heads see their categories + their own.
   const [visible, { categories, events }, { data: payout }] = await Promise.all([
@@ -60,7 +61,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             Hello, <span className="serif-em text-crimson">{firstName}</span>.
           </h1>
         </div>
-        {headed.length > 0 && (
+        {canFile && (
           <Link href="/expenses/new" className="btn btn-crimson">
             New expense <span aria-hidden>→</span>
           </Link>
@@ -72,7 +73,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         {!staff && !headed.length && (
           <Notice tone="warn">You haven&apos;t been made head of a category yet. Ask Ritesh or Aman to assign you one under Team.</Notice>
         )}
-        {headed.length > 0 && !payout && (
+        {canFile && !payout && (
           <Notice tone="warn">
             If you ever pay out of pocket, add your UPI or bank details so accounts can reimburse you.{" "}
             <Link href="/settings" className="font-semibold underline">Add payout details →</Link>
@@ -147,8 +148,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         ) : (
           <EmptyState
             title="No expenses yet"
-            body={headed.length ? "Spent money for your category, or have a bill to pay? Log it here." : "Expenses will appear here once category heads start submitting."}
-            action={headed.length ? { href: "/expenses/new", label: "Submit an expense" } : undefined}
+            body={canFile ? "Spent money for your category, or have a bill to pay? Log it here." : "Expenses will appear here once category heads start submitting."}
+            action={canFile ? { href: "/expenses/new", label: "Submit an expense" } : undefined}
           />
         )}
       </section>

@@ -38,6 +38,6 @@ export const isStaff = (p: Pick<Profile, "role">) => p.role === "approver" || p.
 
 /** Who can file expenses: approvers anywhere, everyone else only as a category head. */
 export async function canSubmit(p: Profile) {
-  if (p.role === "approver") return true;
+  if (p.role === "approver" || p.role === "accounts") return true;
   return (await getHeadedCategories(p.id)).some((c) => c.active);
 }

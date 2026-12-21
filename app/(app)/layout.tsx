@@ -25,7 +25,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   const items: NavItem[] = [{ href: "/dashboard", label: "Overview" }];
   // Category heads file expenses; founders and accounts normally don't.
-  if (headed.length) {
+  if (headed.length || profile.role !== "member") {
     items.push(
       { href: "/expenses/new", label: "New expense", section: "My expenses" },
       { href: "/expenses", label: "Submitted by me", section: "My expenses" },

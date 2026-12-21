@@ -118,6 +118,6 @@ export async function getFormOptions(supabase: SupabaseClient, profile: { id: st
     supabase.from("vendors").select("id, name").eq("active", true).order("name"),
   ]);
   const mine = new Set((heads ?? []).map((h) => h.category_id as string));
-  const allowed = profile.role === "approver" ? categories : categories.filter((c) => mine.has(c.id));
+  const allowed = profile.role === "approver" || profile.role === "accounts" ? categories : categories.filter((c) => mine.has(c.id));
   return { categories: allowed, events, vendors: (vendors ?? []) as { id: string; name: string }[] };
 }
