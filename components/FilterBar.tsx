@@ -10,6 +10,7 @@ export function FilterBar({
   categories,
   events,
   members,
+  vendors,
   exportHref,
 }: {
   action: string;
@@ -17,6 +18,7 @@ export function FilterBar({
   categories: Category[];
   events: EventItem[];
   members?: Pick<Profile, "id" | "full_name">[];
+  vendors?: { id: string; name: string }[];
   exportHref?: string;
 }) {
   const active = Object.entries(filters).some(([k, v]) => v && !["page", "sort"].includes(k));
@@ -27,7 +29,7 @@ export function FilterBar({
           name="q"
           defaultValue={filters.q}
           className="input flex-1"
-          placeholder="Search title, details, member, category, event, EXP-1001, UTR…"
+          placeholder="Search title, details, member, vendor, category, event, EXP-1001, UTR…"
           aria-label="Search"
         />
         <div className="flex gap-2">
@@ -74,10 +76,23 @@ export function FilterBar({
             <option key={ev.id} value={ev.id}>{ev.name}</option>
           ))}
         </select>
+        <select name="payee" defaultValue={filters.payee ?? ""} className="input" aria-label="Payee">
+          <option value="">Reimburse or vendor</option>
+          <option value="self">Reimburse member</option>
+          <option value="vendor">Pay vendor</option>
+        </select>
+        {vendors && vendors.length > 0 && (
+          <select name="vendor" defaultValue={filters.vendor ?? ""} className="input" aria-label="Vendor">
+            <option value="">All vendors</option>
+            {vendors.map((v) => (
+              <option key={v.id} value={v.id}>{v.name}</option>
+            ))}
+          </select>
+        )}
         <select name="method" defaultValue={filters.method ?? ""} className="input" aria-label="Paid using">
           <option value="">Cash or UPI</option>
-          <option value="upi">UPI</option>
-          <option value="cash">Cash</option>
+          <option value="upi">Member paid UPI</option>
+          <option value="cash">Member paid cash</option>
         </select>
         <select name="paid_via" defaultValue={filters.paid_via ?? ""} className="input" aria-label="Reimbursed via">
           <option value="">Any payout method</option>

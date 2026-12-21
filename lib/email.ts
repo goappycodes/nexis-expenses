@@ -1,7 +1,7 @@
 import "server-only";
 import { Resend } from "resend";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { date, money, PAYOUT_LABEL, SPEND_LABEL } from "@/lib/format";
+import { date, money, paidUsing, PAYOUT_LABEL } from "@/lib/format";
 import type { ExpenseRow, Role } from "@/lib/types";
 
 const FROM = process.env.EMAIL_FROM || "NEXIS Expenses <expenses@resend.nexisschool.com>";
@@ -61,7 +61,8 @@ function expenseFields(e: ExpenseRow): Field[] {
     { label: "Expense", value: e.title },
     { label: "Amount", value: money(e.amount) },
     { label: "Expense date", value: date(e.expense_date) },
-    { label: "Paid via", value: SPEND_LABEL[e.payment_method] },
+    { label: "To be paid", value: paidUsing(e) },
+    { label: "Vendor", value: e.vendor_name },
     { label: "Category", value: e.category_name },
     { label: "Event", value: e.event_name || "Not linked to an event" },
     { label: "Details", value: e.description },
@@ -131,11 +132,13 @@ export function notifyApproved(expenseIds: string[]) {
       const fields = [...expenseFields(e), { label: "Approved by", value: e.approved_by_name }];
       await send(
         accounts.filter((a) => a !== e.member_email),
-        `Approved for reimbursement · ${e.ref} · ${money(e.amount)} · ${e.member_name}`,
+        e.payee === "vendor"
+          ? `Approved to pay ${e.vendor_name ?? "vendor"} · ${e.ref} · ${money(e.amount)}`
+          : `Approved for reimbursement · ${e.ref} · ${money(e.amount)} · ${e.member_name}`,
         render({
-          kicker: "NEXIS EXPENSES · READY TO REIMBURSE",
-          heading: `Reimburse ${e.member_name} ${money(e.amount)}`,
-          intro: `${e.approved_by_name ?? "An approver"} approved this expense. It is now in the reimbursement queue.`,
+          kicker: "NEXIS EXPENSES · READY TO PAY",
+          heading: e.payee === "vendor" ? `Pay ${e.vendor_name ?? "the vendor"} ${money(e.amount)}` : `Reimburse ${e.member_name} ${money(e.amount)}`,
+          intro: `${e.approved_by_name ?? "An approver"} approved this expense. It is now in the payment queue.`,
           fields,
           cta: { label: "Open payouts", href: `${appUrl()}/payouts` },
         }),
@@ -146,7 +149,9 @@ export function notifyApproved(expenseIds: string[]) {
         render({
           kicker: "NEXIS EXPENSES · APPROVED",
           heading: `${money(e.amount)} approved`,
-          intro: `Good news — ${e.approved_by_name ?? "an approver"} approved “${e.title}”. Accounts will reimburse you shortly.`,
+          intro: `Good news — ${e.approved_by_name ?? "an approver"} approved “${e.title}”. ${
+            e.payee === "vendor" ? `Accounts will pay ${e.vendor_name ?? "the vendor"} shortly.` : "Accounts will reimburse you shortly."
+          }`,
           fields,
           cta: { label: "View expense", href: `${appUrl()}/expenses/${e.id}` },
         }),
@@ -181,13 +186,16 @@ export function notifyReimbursed(expenseIds: string[]) {
     for (const [email, list] of byMember) {
       const total = list.reduce((s, e) => s + Number(e.amount), 0);
       const first = list[0]!;
+      const toVendor = list.every((e) => e.payee === "vendor");
       await send(
         [email],
-        `Reimbursed ${money(total)} · ${list.map((e) => e.ref).join(", ")}`,
+        `${toVendor ? "Vendor paid" : "Reimbursed"} ${money(total)} · ${list.map((e) => e.ref).join(", ")}`,
         render({
           kicker: "NEXIS EXPENSES · REIMBURSED",
-          heading: `${money(total)} has been paid to you`,
-          intro: `${first.reimbursed_by_name ?? "Accounts"} recorded your reimbursement.`,
+          heading: toVendor ? `${money(total)} paid to ${first.vendor_name ?? "the vendor"}` : `${money(total)} has been paid`,
+          intro: toVendor
+            ? `${first.reimbursed_by_name ?? "Accounts"} paid the vendor for your expense.`
+            : `${first.reimbursed_by_name ?? "Accounts"} recorded your reimbursement.`,
           fields: [
             { label: "Paid via", value: first.reimbursement_method ? PAYOUT_LABEL[first.reimbursement_method] : null },
             { label: "Paid on", value: date(first.reimbursed_on) },

@@ -36,6 +36,7 @@ export async function addMember(_prev: ActionState, formData: FormData): Promise
   const name = String(formData.get("full_name") || "").trim().slice(0, 100);
   const email = String(formData.get("email") || "").trim().toLowerCase();
   const role = String(formData.get("role") || "member") as Role;
+  const categoryIds = formData.getAll("categories").map(String).filter((id) => /^[0-9a-f-]{36}$/i.test(id));
   if (name.length < 2) return { error: "Enter their full name." };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Enter a valid email." };
   if (!ROLES.includes(role)) return { error: "Choose a role." };
@@ -46,7 +47,10 @@ export async function addMember(_prev: ActionState, formData: FormData): Promise
 
   try {
     const userId = await sendInvite(email, name, role, "invite", me.full_name || "An approver");
-    if (userId) await admin.from("profiles").update({ full_name: name, role }).eq("id", userId);
+    if (userId) {
+      await admin.from("profiles").update({ full_name: name, role }).eq("id", userId);
+      if (categoryIds.length) await admin.from("category_heads").insert(categoryIds.map((category_id) => ({ category_id, user_id: userId })));
+    }
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Could not invite them." };
   }
@@ -102,15 +106,36 @@ export async function addEvent(_prev: ActionState, formData: FormData): Promise<
   await requireProfile(["approver"]);
   const name = String(formData.get("name") || "").trim().slice(0, 120);
   const eventDate = String(formData.get("event_date") || "") || null;
+  const categoryId = String(formData.get("category_id") || "") || null;
+  const budget = parseBudget(formData.get("budget"));
   if (name.length < 2) return { error: "Enter an event name." };
+  if (budget === false) return { error: "Budget must be a positive number." };
   const supabase = await createClient();
-  const { error } = await supabase.from("events").insert({ name, event_date: eventDate });
+  const { error } = await supabase.from("events").insert({ name, event_date: eventDate, category_id: categoryId, budget });
   if (error) return { error: error.message };
   revalidatePath("/admin/setup");
   return { ok: true, message: `Added “${name}”.` };
 }
 
-export async function updateLookup(table: "categories" | "events", id: string, patch: { name?: string; active?: boolean; event_date?: string | null }) {
+/** "" -> null (no budget), invalid -> false. */
+function parseBudget(raw: FormDataEntryValue | string | number | null | undefined): number | null | false {
+  const s = String(raw ?? "").replace(/[,₹\s]/g, "");
+  if (!s) return null;
+  const n = Number(s);
+  return Number.isFinite(n) && n >= 0 && n < 1e12 ? Math.round(n * 100) / 100 : false;
+}
+
+type LookupPatch = {
+  name?: string;
+  active?: boolean;
+  event_date?: string | null;
+  category_id?: string | null;
+  budget?: string | number | null;
+  budget_start?: string | null;
+  budget_end?: string | null;
+};
+
+export async function updateLookup(table: "categories" | "events", id: string, patch: LookupPatch) {
   await requireProfile(["approver"]);
   if (!["categories", "events"].includes(table)) return { ok: false, error: "Invalid" };
   const clean: Record<string, unknown> = {};
@@ -120,10 +145,39 @@ export async function updateLookup(table: "categories" | "events", id: string, p
     clean.name = n;
   }
   if (typeof patch.active === "boolean") clean.active = patch.active;
-  if (table === "events" && patch.event_date !== undefined) clean.event_date = patch.event_date || null;
+  if (patch.budget !== undefined) {
+    const b = parseBudget(patch.budget);
+    if (b === false) return { ok: false, error: "Budget must be a positive number." };
+    clean.budget = b;
+  }
+  const day = (v: string | null | undefined) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
+  if (table === "events") {
+    if (patch.event_date !== undefined) clean.event_date = day(patch.event_date);
+    if (patch.category_id !== undefined) clean.category_id = patch.category_id || null;
+  } else {
+    if (patch.budget_start !== undefined) clean.budget_start = day(patch.budget_start);
+    if (patch.budget_end !== undefined) clean.budget_end = day(patch.budget_end);
+    if (clean.budget_start && clean.budget_end && String(clean.budget_start) > String(clean.budget_end))
+      return { ok: false, error: "Budget period ends before it starts." };
+  }
   const supabase = await createClient();
   const { error } = await supabase.from(table).update(clean).eq("id", id);
   if (error) return { ok: false, error: error.message };
   revalidatePath("/admin/setup");
+  revalidatePath("/dashboard");
+  return { ok: true };
+}
+
+export async function setHeads(userId: string, categoryIds: string[]): Promise<{ ok: boolean; error?: string }> {
+  await requireProfile(["approver"]);
+  const ids = categoryIds.filter((id) => /^[0-9a-f-]{36}$/i.test(id));
+  const supabase = await createClient();
+  const { error: delErr } = await supabase.from("category_heads").delete().eq("user_id", userId);
+  if (delErr) return { ok: false, error: delErr.message };
+  if (ids.length) {
+    const { error } = await supabase.from("category_heads").insert(ids.map((category_id) => ({ category_id, user_id: userId })));
+    if (error) return { ok: false, error: error.message };
+  }
+  revalidatePath("/admin/team");
   return { ok: true };
 }

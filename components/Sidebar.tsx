@@ -10,7 +10,10 @@ export type NavItem = { href: string; label: string; badge?: number; section?: s
 export function Sidebar({ items, user }: { items: NavItem[]; user: { name: string; role: string; initials: string } }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const isActive = (href: string) => pathname === href || (href !== "/dashboard" && pathname.startsWith(href + "/"));
+  // Highlight the most specific matching item only (so /expenses/new doesn't also light up /expenses).
+  const matches = (href: string) => pathname === href || (href !== "/dashboard" && pathname.startsWith(href + "/"));
+  const best = items.filter((i) => matches(i.href)).sort((a, b) => b.href.length - a.href.length)[0]?.href;
+  const isActive = (href: string) => href === best;
 
   let lastSection: string | undefined;
   const nav = (

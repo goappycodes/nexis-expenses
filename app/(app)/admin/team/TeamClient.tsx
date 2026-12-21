@@ -2,11 +2,11 @@
 
 import { useActionState, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { addMember, resendInvite, updateMember } from "../actions";
+import { addMember, resendInvite, setHeads, updateMember } from "../actions";
 import { ROLE_LABEL } from "@/lib/format";
 import type { Role } from "@/lib/types";
 
-export function AddMemberForm() {
+export function AddMemberForm({ categories }: { categories: { id: string; name: string }[] }) {
   const [state, action, pending] = useActionState(addMember, null);
   return (
     <form action={action} className="grid gap-3 sm:grid-cols-[1fr_1fr_160px_auto] sm:items-end">
@@ -27,6 +27,17 @@ export function AddMemberForm() {
         </select>
       </div>
       <button className="btn btn-crimson" disabled={pending}>{pending ? "Inviting…" : "Send invite"}</button>
+      <fieldset className="sm:col-span-4">
+        <legend className="label">Head of <span className="font-normal text-muted">(they can add and see expenses only in these)</span></legend>
+        <div className="flex flex-wrap gap-2">
+          {categories.map((c) => (
+            <label key={c.id} className="flex cursor-pointer items-center gap-2 rounded-full border border-line px-3 py-1.5 text-sm has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-white">
+              <input type="checkbox" name="categories" value={c.id} className="sr-only" />
+              {c.name}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       {state && <p className={`text-sm sm:col-span-4 ${state.error ? "text-crimson-dark" : "text-emerald-700"}`}>{state.error ?? state.message}</p>}
     </form>
   );
@@ -68,6 +79,45 @@ export function MemberControls({ id, role, active, isSelf, neverSignedIn }: { id
         {active ? "Deactivate" : "Reactivate"}
       </button>
       {msg && <span className="w-full text-right text-xs text-muted">{msg}</span>}
+    </div>
+  );
+}
+
+export function HeadsEditor({ userId, categories, selected }: { userId: string; categories: { id: string; name: string }[]; selected: string[] }) {
+  const router = useRouter();
+  const [value, setValue] = useState(new Set(selected));
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const toggle = (id: string) => {
+    const next = new Set(value);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setValue(next);
+    start(async () => {
+      const res = await setHeads(userId, [...next]);
+      if (!res.ok) {
+        setError(res.error ?? "Failed");
+        setValue(value);
+      } else {
+        setError(null);
+        router.refresh();
+      }
+    });
+  };
+  return (
+    <div className={`flex flex-wrap gap-1.5 ${pending ? "opacity-60" : ""}`}>
+      {categories.map((c) => (
+        <button
+          key={c.id}
+          type="button"
+          onClick={() => toggle(c.id)}
+          aria-pressed={value.has(c.id)}
+          className={`rounded-full border px-2.5 py-0.5 text-xs transition ${value.has(c.id) ? "border-crimson bg-crimson text-white" : "border-line text-muted hover:border-ink/40"}`}
+        >
+          {c.name}
+        </button>
+      ))}
+      {error && <span className="w-full text-xs text-crimson-dark">{error}</span>}
     </div>
   );
 }

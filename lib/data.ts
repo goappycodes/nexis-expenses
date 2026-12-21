@@ -21,6 +21,8 @@ export type ExpenseFilters = {
   method?: string; // spend method
   paid_via?: string; // reimbursement method
   member?: string;
+  vendor?: string;
+  payee?: string;
   from?: string;
   to?: string;
   min?: string;
@@ -56,6 +58,7 @@ export function applyFilters<Q extends { [k: string]: any }>(query: Q, f: Expens
       `member_name.ilike.${like}`,
       `category_name.ilike.${like}`,
       `event_name.ilike.${like}`,
+      `vendor_name.ilike.${like}`,
       `reimbursement_reference.ilike.${like}`,
     ];
     if (/^\d+$/.test(refNum)) parts.push(`ref_no.eq.${Number(refNum)}`);
@@ -70,6 +73,8 @@ export function applyFilters<Q extends { [k: string]: any }>(query: Q, f: Expens
   if (f.method === "cash" || f.method === "upi") q = q.eq("payment_method", f.method);
   if (f.paid_via && ["cash", "upi", "bank_transfer"].includes(f.paid_via)) q = q.eq("reimbursement_method", f.paid_via);
   if (f.member && UUID.test(f.member)) q = q.eq("user_id", f.member);
+  if (f.vendor && UUID.test(f.vendor)) q = q.eq("vendor_id", f.vendor);
+  if (f.payee === "self" || f.payee === "vendor") q = q.eq("payee", f.payee);
   if (f.from && DAY.test(f.from)) q = q.gte("expense_date", f.from);
   if (f.to && DAY.test(f.to)) q = q.lte("expense_date", f.to);
   if (f.min && Number.isFinite(Number(f.min))) q = q.gte("amount", Number(f.min));
@@ -103,4 +108,16 @@ export async function fetchAllExpenses(supabase: SupabaseClient, filters: Expens
 
 export function sumAmount(rows: Pick<ExpenseRow, "amount">[]) {
   return rows.reduce((s, r) => s + Number(r.amount), 0);
+}
+
+/** Options for the expense form: categories the user may file in, events, vendors. */
+export async function getFormOptions(supabase: SupabaseClient, profile: { id: string; role: string }) {
+  const [{ categories, events }, { data: heads }, { data: vendors }] = await Promise.all([
+    getLookups(supabase),
+    supabase.from("category_heads").select("category_id").eq("user_id", profile.id),
+    supabase.from("vendors").select("id, name").eq("active", true).order("name"),
+  ]);
+  const mine = new Set((heads ?? []).map((h) => h.category_id as string));
+  const allowed = profile.role === "approver" ? categories : categories.filter((c) => mine.has(c.id));
+  return { categories: allowed, events, vendors: (vendors ?? []) as { id: string; name: string }[] };
 }

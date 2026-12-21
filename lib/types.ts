@@ -2,6 +2,7 @@ export type Role = "member" | "approver" | "accounts";
 export type ExpenseStatus = "submitted" | "approved" | "rejected" | "reimbursed" | "withdrawn";
 export type SpendMethod = "cash" | "upi";
 export type PayoutMethod = "cash" | "upi" | "bank_transfer";
+export type Payee = "self" | "vendor";
 
 export type Profile = {
   id: string;
@@ -24,8 +25,41 @@ export type PayoutDetails = {
   updated_at: string;
 };
 
-export type Category = { id: string; name: string; active: boolean; sort_order: number };
-export type EventItem = { id: string; name: string; event_date: string | null; active: boolean };
+export type Category = {
+  id: string;
+  name: string;
+  active: boolean;
+  sort_order: number;
+  budget?: number | null;
+  budget_start?: string | null;
+  budget_end?: string | null;
+};
+export type EventItem = {
+  id: string;
+  name: string;
+  event_date: string | null;
+  active: boolean;
+  category_id?: string | null;
+  budget?: number | null;
+};
+
+export type Vendor = {
+  id: string;
+  name: string;
+  contact_name: string | null;
+  phone: string | null;
+  email: string | null;
+  gstin: string | null;
+  upi_id: string | null;
+  account_holder: string | null;
+  bank_name: string | null;
+  account_number: string | null;
+  ifsc: string | null;
+  notes: string | null;
+  active: boolean;
+  created_by: string | null;
+  created_at: string;
+};
 
 export type ExpenseRow = {
   id: string;
@@ -38,7 +72,10 @@ export type ExpenseRow = {
   description: string | null;
   expense_date: string;
   amount: number;
-  payment_method: SpendMethod;
+  payment_method: SpendMethod | null;
+  payee: Payee;
+  vendor_id: string | null;
+  vendor_name: string | null;
   category_id: string;
   category_name: string;
   event_id: string | null;

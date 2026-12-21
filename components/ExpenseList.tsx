@@ -4,6 +4,7 @@ import { EmptyState } from "@/components/ui";
 import { fetchAllExpenses, getLookups, sumAmount, type ExpenseFilters } from "@/lib/data";
 import { money } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentProfile, getHeadedCategories, isStaff } from "@/lib/auth";
 import type { Profile } from "@/lib/types";
 
 const PAGE_SIZE = 30;
@@ -12,7 +13,7 @@ const PAGE_SIZE = 30;
 export async function ExpenseList({ base, filters, ownerId }: { base: string; filters: ExpenseFilters; ownerId?: string }) {
   const supabase = await createClient();
   const scoped = ownerId ? { ...filters, member: ownerId } : filters;
-  const [rows, lookups, members] = await Promise.all([
+  const [rows, lookups, members, vendors] = await Promise.all([
     fetchAllExpenses(supabase, scoped),
     getLookups(supabase, true),
     ownerId
@@ -22,7 +23,19 @@ export async function ExpenseList({ base, filters, ownerId }: { base: string; fi
           .select("id, full_name")
           .order("full_name")
           .then((r) => (r.data ?? []) as Pick<Profile, "id" | "full_name">[]),
+    supabase
+      .from("vendors")
+      .select("id, name")
+      .order("name")
+      .then((r) => (r.data ?? []) as { id: string; name: string }[]),
   ]);
+
+  const profile = await getCurrentProfile();
+  if (profile && !isStaff(profile)) {
+    const headed = new Set((await getHeadedCategories(profile.id)).map((c) => c.id));
+    lookups.categories = lookups.categories.filter((c) => headed.has(c.id) || rows.some((r) => r.category_id === c.id));
+    lookups.events = lookups.events.filter((e) => !e.category_id || headed.has(e.category_id));
+  }
 
   const page = Math.max(1, Number(filters.page) || 1);
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
@@ -38,6 +51,7 @@ export async function ExpenseList({ base, filters, ownerId }: { base: string; fi
         categories={lookups.categories}
         events={lookups.events}
         members={members}
+        vendors={vendors}
         exportHref={`/api/export?${ownerId ? "mine=1&" : ""}${query}`}
       />
 

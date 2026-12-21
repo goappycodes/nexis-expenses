@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { BarList, MonthColumns, type BarDatum } from "@/components/Bars";
 import { PageHeader, Stat } from "@/components/ui";
-import { requireProfile } from "@/lib/auth";
+import { BudgetGrid } from "@/components/BudgetCards";
+import { getHeadedCategories, isStaff, requireProfile } from "@/lib/auth";
+import { categoryBudgets, eventBudgets } from "@/lib/budgets";
 import { fetchAllExpenses, getLookups, sumAmount, type ExpenseFilters } from "@/lib/data";
 import { money, PAYOUT_LABEL, SPEND_LABEL } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
@@ -44,14 +46,28 @@ function months(rows: ExpenseRow[], from?: string, to?: string) {
 }
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<ExpenseFilters> }) {
-  await requireProfile(["approver"]);
+  const profile = await requireProfile();
   const filters = await searchParams;
   const supabase = await createClient();
-  const [all, lookups, { data: members }] = await Promise.all([
+  const staff = isStaff(profile);
+  const headedIds = new Set((await getHeadedCategories(profile.id)).map((c) => c.id));
+  const hasFilters = Object.entries(filters).some(([k, v]) => v && !["status", "page"].includes(k));
+  const [all, everything, lookups, { data: members }] = await Promise.all([
     fetchAllExpenses(supabase, { ...filters, status: undefined }),
+    hasFilters ? fetchAllExpenses(supabase, {}) : Promise.resolve(null),
     getLookups(supabase, true),
     supabase.from("profiles").select("id, full_name").order("full_name"),
   ]);
+
+  // Budgets always use each budget's own period, independent of the filters above.
+  const budgetRows = everything ?? all;
+  const myCats = lookups.categories.filter((c) => c.active && (staff || headedIds.has(c.id)));
+  const budgetLines = categoryBudgets(myCats, budgetRows);
+  const eventLines = eventBudgets(
+    lookups.events.filter((e) => e.active && e.budget != null && (staff || (e.category_id && headedIds.has(e.category_id)))),
+    budgetRows,
+  );
+  const events = staff ? lookups.events : lookups.events.filter((e) => !e.category_id || headedIds.has(e.category_id));
 
   // Spend = everything not rejected or withdrawn.
   const rows = all.filter((r) => r.status !== "rejected" && r.status !== "withdrawn");
@@ -69,15 +85,16 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const byCategory = group(rows, (r) => r.category_id, (r) => r.category_name, (k) => recordsHref({ category: k }));
   const byEvent = group(rows, (r) => r.event_id ?? "none", (r) => r.event_name ?? "Not linked to an event", (k) => recordsHref({ event: k }));
   const byMember = group(rows, (r) => r.user_id, (r) => r.member_name, (k) => recordsHref({ member: k }));
-  const byMethod = group(rows, (r) => r.payment_method, (r) => SPEND_LABEL[r.payment_method], (k) => recordsHref({ method: k }));
+  const byMethod = group(rows, (r) => (r.payee === "vendor" ? "vendor" : r.payment_method ?? "unknown"), (r) => (r.payee === "vendor" ? "Paid to vendor by accounts" : r.payment_method ? `${SPEND_LABEL[r.payment_method]} (reimbursed)` : "—"), (k) => (k === "vendor" ? recordsHref({ payee: "vendor" }) : recordsHref({ method: k })));
+  const byVendor = group(rows.filter((r) => r.vendor_id), (r) => r.vendor_id!, (r) => r.vendor_name ?? "Vendor", (k) => recordsHref({ vendor: k }));
   const byPayout = group(reimbursed, (r) => r.reimbursement_method ?? "unknown", (r) => (r.reimbursement_method ? PAYOUT_LABEL[r.reimbursement_method] : "—"), (k) => recordsHref({ paid_via: k, status: "reimbursed" }));
   const monthly = months(rows, filters.from, filters.to);
 
   return (
     <>
       <PageHeader
-        kicker="Reports"
         title={<>Where the <span className="serif-em text-crimson">money</span> goes</>}
+        kicker={staff ? "Reports · all categories" : "Reports · your categories"}
         description="Spend excludes rejected and withdrawn expenses. Click any row to see the expenses behind it."
         actions={<a href={`/api/export?${base}`} className="btn btn-ghost">Export CSV</a>}
       />
@@ -91,7 +108,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             <option value="">All</option>
             <option value="any">Any event</option>
             <option value="none">No event</option>
-            {lookups.events.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+            {events.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
           </select>
         </label>
         <label className="text-xs text-muted">
@@ -114,6 +131,17 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         <Stat label="Reimbursed" value={money(sumAmount(reimbursed), { short: true })} sub={`${reimbursed.length} paid`} />
       </div>
 
+      <section className="mt-8">
+        <h2 className="display mb-4 text-2xl">Budget vs spend</h2>
+        <BudgetGrid lines={budgetLines} />
+        {eventLines.length > 0 && (
+          <>
+            <h3 className="kicker mb-3 mt-6">Events</h3>
+            <BudgetGrid lines={eventLines} />
+          </>
+        )}
+      </section>
+
       <section className="card mt-6 p-5 sm:p-6">
         <p className="kicker">Spend by month (expense date)</p>
         <div className="mt-6"><MonthColumns data={monthly} /></div>
@@ -129,13 +157,17 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           <BarList data={byEvent} />
         </section>
         <section className="card p-5 sm:p-6">
+          <p className="kicker mb-5">By vendor</p>
+          <BarList data={byVendor} empty="No vendors on these expenses" />
+        </section>
+        <section className="card p-5 sm:p-6">
           <p className="kicker mb-5">By team member</p>
           <BarList data={byMember} />
         </section>
         <section className="card p-5 sm:p-6">
           <p className="kicker mb-5">Paid using</p>
           <BarList data={byMethod} />
-          <p className="kicker mt-8 mb-5">Reimbursed via</p>
+          <p className="kicker mt-8 mb-5">Paid out via</p>
           <BarList data={byPayout} empty="Nothing reimbursed yet" />
         </section>
       </div>

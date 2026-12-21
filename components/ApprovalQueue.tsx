@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { approveExpenses } from "@/app/(app)/expenses/actions";
-import { date, money, SPEND_LABEL } from "@/lib/format";
+import { date, money, paidUsing } from "@/lib/format";
 import type { ExpenseRow } from "@/lib/types";
 
 export function ApprovalQueue({ rows }: { rows: ExpenseRow[] }) {
@@ -69,7 +69,7 @@ export function ApprovalQueue({ rows }: { rows: ExpenseRow[] }) {
               </div>
               <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
                 <span>{date(e.expense_date)}</span>
-                <span>{SPEND_LABEL[e.payment_method]}</span>
+                <span>{paidUsing(e)}</span>
                 <span>{e.category_name}</span>
                 {e.event_name && <span className="text-crimson">{e.event_name}</span>}
                 <span className={e.attachment_count ? "" : "font-semibold text-amber-700"}>

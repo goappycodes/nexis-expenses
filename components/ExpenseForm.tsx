@@ -6,7 +6,8 @@ import { createClient } from "@/lib/supabase/client";
 import { ACCEPT, MAX_FILES, prepareFile, safeStorageName } from "@/lib/compress";
 import { fileSize } from "@/lib/format";
 import { saveExpense, removeAttachment, type AttachmentInput } from "@/app/(app)/expenses/actions";
-import type { Attachment, Category, EventItem, SpendMethod } from "@/lib/types";
+import { VendorPicker } from "@/components/VendorPicker";
+import type { Attachment, Category, EventItem, Payee, SpendMethod } from "@/lib/types";
 
 type Initial = {
   id: string;
@@ -14,7 +15,9 @@ type Initial = {
   description: string;
   expense_date: string;
   amount: string;
-  payment_method: SpendMethod;
+  payee: Payee;
+  payment_method: SpendMethod | null;
+  vendor_id: string | null;
   category_id: string;
   event_id: string | null;
 };
@@ -27,6 +30,7 @@ export function ExpenseForm({
   initial,
   categories,
   events,
+  vendors,
   existingAttachments = [],
   today,
   submitLabel,
@@ -36,6 +40,7 @@ export function ExpenseForm({
   initial: Initial;
   categories: Category[];
   events: EventItem[];
+  vendors: { id: string; name: string }[];
   existingAttachments?: Attachment[];
   today: string;
   submitLabel?: string;
@@ -52,6 +57,7 @@ export function ExpenseForm({
   const [isPending, startTransition] = useTransition();
   const busy = Boolean(progress) || isPending;
 
+  const visibleEvents = events.filter((ev) => !ev.category_id || ev.category_id === values.category_id);
   const set = <K extends keyof Initial>(key: K, value: Initial[K]) => setValues((v) => ({ ...v, [key]: value }));
 
   function addFiles(list: FileList | File[]) {
@@ -74,6 +80,8 @@ export function ExpenseForm({
     e.preventDefault();
     setError(null);
     if (!values.category_id) return setError("Choose a category.");
+    if (values.payee === "self" && !values.payment_method) return setError("Choose whether you paid by UPI or cash.");
+    if (values.payee === "vendor" && !values.vendor_id) return setError("Choose or add the vendor to be paid.");
     if (linked && !values.event_id) return setError("Choose the event, or switch “Linked to an event” off.");
 
     const supabase = createClient();
@@ -156,38 +164,77 @@ export function ExpenseForm({
           </div>
         </div>
 
+        <div>
+          <label className="label" htmlFor="category">Category</label>
+          <select
+            id="category"
+            className="input"
+            required
+            value={values.category_id}
+            onChange={(e) => {
+              const category_id = e.target.value;
+              setValues((v) => {
+                const ev = events.find((x) => x.id === v.event_id);
+                const keepEvent = ev && (!ev.category_id || ev.category_id === category_id);
+                return { ...v, category_id, event_id: keepEvent ? v.event_id : null };
+              });
+            }}
+          >
+            {categories.length !== 1 && <option value="">Choose a category</option>}
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>{c.name}</option>
+            ))}
+          </select>
+        </div>
+
+        <fieldset>
+          <legend className="label">Who should accounts pay?</legend>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {([
+              ["self", "Reimburse me", "I paid from my own pocket"],
+              ["vendor", "Pay the vendor", "The bill is still to be paid"],
+            ] as const).map(([value, label, hint]) => (
+              <label
+                key={value}
+                className={`cursor-pointer rounded-[10px] border px-4 py-3 transition ${
+                  values.payee === value ? "border-ink bg-ink text-white" : "border-line bg-white hover:border-ink/40"
+                }`}
+              >
+                <input type="radio" name="payee" value={value} className="sr-only" checked={values.payee === value} onChange={() => set("payee", value)} />
+                <span className="block text-sm font-semibold">{label}</span>
+                <span className={`text-xs ${values.payee === value ? "text-white/60" : "text-muted"}`}>{hint}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
         <div className="grid gap-6 sm:grid-cols-2">
-          <fieldset>
-            <legend className="label">Paid using</legend>
-            <div className="grid grid-cols-2 gap-2">
-              {(["upi", "cash"] as const).map((m) => (
-                <label
-                  key={m}
-                  className={`flex cursor-pointer items-center justify-center gap-2 rounded-[10px] border px-3 py-2.5 text-sm transition ${
-                    values.payment_method === m ? "border-ink bg-ink text-white" : "border-line bg-white hover:border-ink/40"
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="payment_method"
-                    value={m}
-                    className="sr-only"
-                    checked={values.payment_method === m}
-                    onChange={() => set("payment_method", m)}
-                  />
-                  {m === "upi" ? "UPI" : "Cash"}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          <div>
-            <label className="label" htmlFor="category">Category</label>
-            <select id="category" className="input" required value={values.category_id} onChange={(e) => set("category_id", e.target.value)}>
-              <option value="">Choose a category</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-            </select>
+          {values.payee === "self" && (
+            <fieldset>
+              <legend className="label">You paid using</legend>
+              <div className="grid grid-cols-2 gap-2">
+                {(["upi", "cash"] as const).map((m) => (
+                  <label
+                    key={m}
+                    className={`flex cursor-pointer items-center justify-center gap-2 rounded-[10px] border px-3 py-2.5 text-sm transition ${
+                      values.payment_method === m ? "border-ink bg-ink text-white" : "border-line bg-white hover:border-ink/40"
+                    }`}
+                  >
+                    <input type="radio" name="payment_method" value={m} className="sr-only" checked={values.payment_method === m} onChange={() => set("payment_method", m)} />
+                    {m === "upi" ? "UPI" : "Cash"}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
+          <div className={values.payee === "vendor" ? "sm:col-span-2" : ""}>
+            <VendorPicker
+              vendors={vendors}
+              value={values.vendor_id}
+              onChange={(id) => set("vendor_id", id)}
+              required={values.payee === "vendor"}
+              label={values.payee === "vendor" ? "Vendor to pay" : "Vendor"}
+            />
           </div>
         </div>
 
@@ -207,11 +254,11 @@ export function ExpenseForm({
             <div className="mt-4">
               <select className="input" value={values.event_id ?? ""} onChange={(e) => set("event_id", e.target.value || null)} aria-label="Event">
                 <option value="">Choose the event</option>
-                {events.map((ev) => (
+                {visibleEvents.map((ev) => (
                   <option key={ev.id} value={ev.id}>{ev.name}</option>
                 ))}
               </select>
-              {!events.length && <p className="hint">No events yet — ask an approver to add one under Categories &amp; events.</p>}
+              {!visibleEvents.length && <p className="hint">No events yet — ask an approver to add one under Categories &amp; events.</p>}
             </div>
           )}
         </div>

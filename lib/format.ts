@@ -64,7 +64,7 @@ export const PAYOUT_LABEL: Record<PayoutMethod, string> = {
 };
 
 export const ROLE_LABEL: Record<Role, string> = {
-  member: "Team member",
+  member: "Category head",
   approver: "Approver",
   accounts: "Accounts",
 };
@@ -90,4 +90,17 @@ export function fileSize(bytes: number | null | undefined) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+/** How the expense was / will be paid, for display. */
+export function paidUsing(e: { payee: "self" | "vendor"; payment_method: SpendMethod | null; vendor_name?: string | null }) {
+  if (e.payee === "vendor") return `Pay vendor${e.vendor_name ? ` · ${e.vendor_name}` : ""}`;
+  return e.payment_method ? `${SPEND_LABEL[e.payment_method]} (reimburse)` : "—";
+}
+
+/** Current Indian financial year (Apr–Mar) as [start, end]. */
+export function currentFY(today = todayIST()): [string, string] {
+  const [y, m] = today.split("-").map(Number) as [number, number];
+  const start = m >= 4 ? y : y - 1;
+  return [`${start}-04-01`, `${start + 1}-03-31`];
 }

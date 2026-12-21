@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireProfile } from "@/lib/auth";
 import { notifyApproved, notifyReimbursed, notifyRejected, notifySubmitted } from "@/lib/email";
 import { todayIST } from "@/lib/format";
-import type { PayoutMethod, SpendMethod } from "@/lib/types";
+import type { Payee, PayoutMethod, SpendMethod } from "@/lib/types";
 
 export type AttachmentInput = { storage_path: string; file_name: string; mime_type: string; size_bytes: number };
 
@@ -16,7 +16,9 @@ export type ExpenseInput = {
   description: string;
   expense_date: string;
   amount: string;
-  payment_method: SpendMethod;
+  payee: Payee;
+  payment_method: SpendMethod | null;
+  vendor_id: string | null;
   category_id: string;
   event_id: string | null;
   attachments: AttachmentInput[];
@@ -44,7 +46,10 @@ export async function saveExpense(input: ExpenseInput, mode: "create" | "update"
   if (amount > 10_000_000) return { ok: false, error: "That amount looks too large." };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.expense_date)) return { ok: false, error: "Pick the expense date." };
   if (input.expense_date > todayIST()) return { ok: false, error: "The expense date can't be in the future." };
-  if (!["cash", "upi"].includes(input.payment_method)) return { ok: false, error: "Choose cash or UPI." };
+  if (!["self", "vendor"].includes(input.payee)) return { ok: false, error: "Choose who should be paid." };
+  if (input.payee === "self" && !["cash", "upi"].includes(input.payment_method ?? "")) return { ok: false, error: "Choose whether you paid by cash or UPI." };
+  if (input.payee === "vendor" && !(input.vendor_id && UUID.test(input.vendor_id))) return { ok: false, error: "Choose the vendor to be paid." };
+  if (input.vendor_id && !UUID.test(input.vendor_id)) return { ok: false, error: "Choose a valid vendor." };
   if (!UUID.test(input.category_id)) return { ok: false, error: "Choose a category." };
   if (input.event_id && !UUID.test(input.event_id)) return { ok: false, error: "Choose a valid event." };
 
@@ -54,7 +59,9 @@ export async function saveExpense(input: ExpenseInput, mode: "create" | "update"
     p_description: input.description.trim().slice(0, 4000),
     p_expense_date: input.expense_date,
     p_amount: Math.round(amount * 100) / 100,
-    p_payment_method: input.payment_method,
+    p_payee: input.payee,
+    p_payment_method: input.payee === "self" ? input.payment_method : null,
+    p_vendor_id: input.vendor_id || null,
     p_category_id: input.category_id,
     p_event_id: input.event_id || null,
     p_attachments: input.attachments.slice(0, 20),
@@ -147,4 +154,70 @@ export async function reimburseExpenses(input: {
   refresh();
   clean.forEach((id) => revalidatePath(`/expenses/${id}`));
   return { ok: true, count: Number(data ?? 0) };
+}
+
+// ---------- Vendors ----------
+
+export type VendorInput = {
+  name: string;
+  contact_name?: string;
+  phone?: string;
+  email?: string;
+  gstin?: string;
+  upi_id?: string;
+  account_holder?: string;
+  bank_name?: string;
+  account_number?: string;
+  ifsc?: string;
+  notes?: string;
+};
+
+function cleanVendor(v: VendorInput): { ok: true; row: Record<string, string | null> } | { ok: false; error: string } {
+  const t = (s: string | undefined, max = 160) => (s ?? "").trim().slice(0, max) || null;
+  const row = {
+    name: t(v.name),
+    contact_name: t(v.contact_name),
+    phone: t(v.phone, 20),
+    email: t(v.email)?.toLowerCase() ?? null,
+    gstin: t(v.gstin, 15)?.toUpperCase() ?? null,
+    upi_id: t(v.upi_id)?.toLowerCase() ?? null,
+    account_holder: t(v.account_holder),
+    bank_name: t(v.bank_name),
+    account_number: t(v.account_number, 20)?.replace(/\s+/g, "") ?? null,
+    ifsc: t(v.ifsc, 11)?.toUpperCase() ?? null,
+    notes: t(v.notes, 1000),
+  };
+  if (!row.name || row.name.length < 2) return { ok: false, error: "Enter the vendor's name." };
+  if (row.upi_id && !/^[\w.\-]{2,256}@[a-z][a-z0-9.\-]{1,64}$/i.test(row.upi_id)) return { ok: false, error: "That UPI ID doesn't look right." };
+  if (row.account_number && !/^\d{6,20}$/.test(row.account_number)) return { ok: false, error: "Account number should be 6–20 digits." };
+  if (row.ifsc && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(row.ifsc)) return { ok: false, error: "IFSC should look like HDFC0001234." };
+  if (row.gstin && !/^[0-9A-Z]{15}$/.test(row.gstin)) return { ok: false, error: "GSTIN should be 15 characters." };
+  if (row.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(row.email)) return { ok: false, error: "That email doesn't look right." };
+  return { ok: true, row };
+}
+
+export async function createVendor(input: VendorInput): Promise<{ ok: true; vendor: { id: string; name: string } } | { ok: false; error: string }> {
+  const me = await requireProfile();
+  const res = cleanVendor(input);
+  if (!res.ok) return res;
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("vendors").insert({ ...res.row, created_by: me.id }).select("id, name").single();
+  if (error) return { ok: false, error: error.code === "23505" ? "A vendor with that name already exists — pick it from the list." : error.message };
+  revalidatePath("/vendors");
+  return { ok: true, vendor: data };
+}
+
+export async function updateVendor(id: string, input: VendorInput & { active?: boolean }): Promise<Result> {
+  await requireProfile();
+  if (!UUID.test(id)) return { ok: false, error: "Invalid vendor." };
+  const res = cleanVendor(input);
+  if (!res.ok) return res;
+  const supabase = await createClient();
+  const patch: Record<string, unknown> = { ...res.row };
+  if (typeof input.active === "boolean") patch.active = input.active;
+  const { data, error } = await supabase.from("vendors").update(patch).eq("id", id).select("id");
+  if (error) return { ok: false, error: error.code === "23505" ? "Another vendor already has that name." : error.message };
+  if (!data?.length) return { ok: false, error: "Only the person who added this vendor, approvers or accounts can edit it." };
+  revalidatePath("/vendors");
+  return { ok: true };
 }

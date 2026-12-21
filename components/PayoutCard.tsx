@@ -2,7 +2,7 @@ import Link from "next/link";
 import { maskAccount, PAYOUT_LABEL } from "@/lib/format";
 import type { PayoutDetails } from "@/lib/types";
 
-export function PayoutCard({ payout, name, reveal, canEdit = false, compact = false }: { payout: PayoutDetails | null; name: string; reveal: boolean; canEdit?: boolean; compact?: boolean }) {
+export function PayoutCard({ payout, name, reveal, canEdit = false, compact = false, label }: { payout: PayoutDetails | null; name: string; reveal: boolean; canEdit?: boolean; compact?: boolean; label?: string }) {
   const rows: [string, string | null | undefined][] = payout
     ? [
         ["Prefers", PAYOUT_LABEL[payout.preferred_method]],
@@ -15,7 +15,7 @@ export function PayoutCard({ payout, name, reveal, canEdit = false, compact = fa
     : [];
   return (
     <div className={compact ? "" : "card p-5"}>
-      {!compact && <p className="kicker">Reimburse to · {name}</p>}
+      {!compact && <p className="kicker">{label ?? "Reimburse to"} · {name}</p>}
       {payout ? (
         <dl className="mt-3 space-y-2 text-sm">
           {rows

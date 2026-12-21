@@ -22,4 +22,22 @@ export async function requireProfile(roles?: Role[]): Promise<Profile> {
   return profile;
 }
 
+/** Categories the user heads, with names. Cached per request. */
+export const getHeadedCategories = cache(async (userId: string) => {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("category_heads")
+    .select("category_id, categories(id, name, active)")
+    .eq("user_id", userId);
+  return (data ?? [])
+    .map((r) => r.categories as unknown as { id: string; name: string; active: boolean } | null)
+    .filter((c): c is { id: string; name: string; active: boolean } => Boolean(c));
+});
+
 export const isStaff = (p: Pick<Profile, "role">) => p.role === "approver" || p.role === "accounts";
+
+/** Who can file expenses: approvers anywhere, everyone else only as a category head. */
+export async function canSubmit(p: Profile) {
+  if (p.role === "approver") return true;
+  return (await getHeadedCategories(p.id)).some((c) => c.active);
+}

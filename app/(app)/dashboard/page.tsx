@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { BudgetGrid } from "@/components/BudgetCards";
 import { ExpenseTable } from "@/components/ExpenseTable";
 import { EmptyState, Notice, Stat } from "@/components/ui";
-import { requireProfile } from "@/lib/auth";
-import { fetchAllExpenses, sumAmount } from "@/lib/data";
+import { getHeadedCategories, isStaff, requireProfile } from "@/lib/auth";
+import { categoryBudgets, eventBudgets } from "@/lib/budgets";
+import { fetchAllExpenses, getLookups, sumAmount } from "@/lib/data";
 import { money, todayIST } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
@@ -12,51 +14,67 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const [profile, sp] = await Promise.all([requireProfile(), searchParams]);
   const supabase = await createClient();
   const firstName = (profile.full_name || "there").split(" ")[0];
+  const staff = isStaff(profile);
+  const headed = (await getHeadedCategories(profile.id)).filter((c) => c.active);
+  const headedIds = new Set(headed.map((c) => c.id));
 
-  const [mine, { data: payout }] = await Promise.all([
-    fetchAllExpenses(supabase, { member: profile.id }),
+  // RLS already limits rows: staff see everything, heads see their categories + their own.
+  const [visible, { categories, events }, { data: payout }] = await Promise.all([
+    fetchAllExpenses(supabase, {}),
+    getLookups(supabase),
     supabase.from("payout_details").select("user_id").eq("user_id", profile.id).maybeSingle(),
   ]);
-  const pending = mine.filter((e) => e.status === "submitted");
-  const approved = mine.filter((e) => e.status === "approved");
-  const rejected = mine.filter((e) => e.status === "rejected");
-  const yearStart = `${todayIST().slice(0, 4)}-01-01`;
-  const paidThisYear = mine.filter((e) => e.status === "reimbursed" && (e.reimbursed_on ?? "") >= yearStart);
 
-  let queue: { count: number; total: number; people?: number } | null = null;
-  let teamMonth: { total: number; count: number } | null = null;
+  const myCategories = staff ? categories : categories.filter((c) => headedIds.has(c.id));
+  const myEvents = staff
+    ? events.filter((e) => e.budget != null)
+    : events.filter((e) => e.budget != null && e.category_id && headedIds.has(e.category_id));
+  const budgets = categoryBudgets(myCategories, visible);
+  const eventLines = eventBudgets(myEvents, visible);
+
+  const mine = visible.filter((e) => e.user_id === profile.id);
+  const rejected = mine.filter((e) => e.status === "rejected");
+
+  let queue: { count: number; total: number; label: string; href: string; cta: string } | null = null;
   if (profile.role === "approver") {
-    const open = await fetchAllExpenses(supabase, { status: "submitted" });
-    const others = open.filter((e) => e.user_id !== profile.id);
-    queue = { count: others.length, total: sumAmount(others) };
-    const month = await fetchAllExpenses(supabase, { from: `${todayIST().slice(0, 7)}-01` });
-    const spend = month.filter((e) => e.status !== "rejected" && e.status !== "withdrawn");
-    teamMonth = { total: sumAmount(spend), count: spend.length };
+    const open = visible.filter((e) => e.status === "submitted" && e.user_id !== profile.id);
+    queue = { count: open.length, total: sumAmount(open), label: "Waiting for your approval", href: "/approvals", cta: "Review now" };
+  } else if (profile.role === "accounts") {
+    const open = visible.filter((e) => e.status === "approved");
+    queue = { count: open.length, total: sumAmount(open), label: "Approved and ready to pay", href: "/payouts", cta: "Pay now" };
   }
-  if (profile.role === "accounts") {
-    const open = await fetchAllExpenses(supabase, { status: "approved" });
-    queue = { count: open.length, total: sumAmount(open), people: new Set(open.map((e) => e.user_id)).size };
-  }
+
+  const monthStart = `${todayIST().slice(0, 7)}-01`;
+  const counted = visible.filter((e) => e.status !== "rejected" && e.status !== "withdrawn");
+  const month = counted.filter((e) => e.expense_date >= monthStart);
+  const pending = counted.filter((e) => e.status === "submitted");
+  const approved = counted.filter((e) => e.status === "approved");
+  const scopeLabel = staff ? "All categories" : headed.map((c) => c.name).join(", ");
 
   return (
     <>
       <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="kicker">Overview</p>
+          <p className="kicker">Overview · {scopeLabel || "Your expenses"}</p>
           <h1 className="display mt-2 text-4xl sm:text-6xl">
             Hello, <span className="serif-em text-crimson">{firstName}</span>.
           </h1>
         </div>
-        <Link href="/expenses/new" className="btn btn-crimson">
-          New expense <span aria-hidden>→</span>
-        </Link>
+        {headed.length > 0 && (
+          <Link href="/expenses/new" className="btn btn-crimson">
+            New expense <span aria-hidden>→</span>
+          </Link>
+        )}
       </header>
 
       <div className="mb-6 space-y-3">
         {sp.welcome && <Notice tone="success">You&apos;re all set. Welcome to NEXIS Expenses.</Notice>}
-        {!payout && (
+        {!staff && !headed.length && (
+          <Notice tone="warn">You haven&apos;t been made head of a category yet. Ask Ritesh or Aman to assign you one under Team.</Notice>
+        )}
+        {headed.length > 0 && !payout && (
           <Notice tone="warn">
-            Add your UPI or bank details so accounts can reimburse you.{" "}
+            If you ever pay out of pocket, add your UPI or bank details so accounts can reimburse you.{" "}
             <Link href="/settings" className="font-semibold underline">Add payout details →</Link>
           </Notice>
         )}
@@ -70,47 +88,79 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
       {queue && queue.count > 0 && (
         <Link
-          href={profile.role === "approver" ? "/approvals" : "/payouts"}
-          className="mb-6 flex flex-col gap-3 rounded-2xl bg-ink p-6 text-white transition hover:-translate-y-0.5 sm:flex-row sm:items-center sm:justify-between sm:p-8"
+          href={queue.href}
+          className="mb-8 flex flex-col gap-3 rounded-2xl bg-ink p-6 text-white transition hover:-translate-y-0.5 sm:flex-row sm:items-center sm:justify-between sm:p-8"
         >
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-crimson">
-              {profile.role === "approver" ? "Waiting for your approval" : "Ready to reimburse"}
-            </p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-crimson">{queue.label}</p>
             <p className="display mt-2 text-4xl tabular-nums sm:text-5xl">{money(queue.total, { short: true })}</p>
             <p className="mt-1 text-sm text-white/60">
               {queue.count} expense{queue.count === 1 ? "" : "s"}
-              {queue.people !== undefined && ` · ${queue.people} ${queue.people === 1 ? "person" : "people"}`}
             </p>
           </div>
           <span className="btn btn-crimson self-start sm:self-auto">
-            {profile.role === "approver" ? "Review now" : "Pay now"} <span aria-hidden>→</span>
+            {queue.cta} <span aria-hidden>→</span>
           </span>
         </Link>
       )}
 
+      {(staff || headed.length > 0) && (
+        <section className="mb-10">
+          <div className="mb-4 flex items-end justify-between">
+            <h2 className="display text-2xl">Budgets</h2>
+            {profile.role === "approver" && (
+              <Link href="/admin/setup" className="text-sm font-semibold text-crimson hover:underline">Set budgets →</Link>
+            )}
+          </div>
+          <BudgetGrid lines={budgets} />
+          {eventLines.length > 0 && (
+            <>
+              <h3 className="kicker mb-3 mt-6">Event budgets</h3>
+              <BudgetGrid lines={eventLines} />
+            </>
+          )}
+        </section>
+      )}
+
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat label="Pending approval" value={money(sumAmount(pending), { short: true })} sub={`${pending.length} of yours`} />
-        <Stat label="Approved, to be paid" value={money(sumAmount(approved), { short: true })} sub={`${approved.length} of yours`} />
-        <Stat label={`Reimbursed in ${yearStart.slice(0, 4)}`} value={money(sumAmount(paidThisYear), { short: true })} sub={`${paidThisYear.length} expenses`} />
-        {teamMonth ? (
-          <Stat label="Team spend this month" value={money(teamMonth.total, { short: true })} sub={`${teamMonth.count} expenses`} accent />
-        ) : (
-          <Stat label="Submitted all-time" value={mine.length} sub="expenses" />
-        )}
+        <Stat label="Spent this month" value={money(sumAmount(month), { short: true })} sub={plural(month.length)} accent />
+        <Stat label="Pending approval" value={money(sumAmount(pending), { short: true })} sub={plural(pending.length)} />
+        <Stat label="Approved, to be paid" value={money(sumAmount(approved), { short: true })} sub={plural(approved.length)} />
+        <Stat
+          label="Paid this financial year"
+          value={money(sumAmount(counted.filter((e) => e.status === "reimbursed" && (e.reimbursed_on ?? "") >= fyStart())), { short: true })}
+          sub="reimbursements + vendor payments"
+        />
       </div>
 
       <section className="mt-10">
         <div className="mb-4 flex items-end justify-between">
-          <h2 className="display text-2xl">Your recent expenses</h2>
-          {mine.length > 0 && <Link href="/expenses" className="text-sm font-semibold text-crimson hover:underline">See all →</Link>}
+          <h2 className="display text-2xl">{staff ? "Latest expenses" : headed.length ? "Latest in your categories" : "Your expenses"}</h2>
+          {visible.length > 0 && (
+            <Link href={staff || headed.length ? "/records" : "/expenses"} className="text-sm font-semibold text-crimson hover:underline">
+              See all →
+            </Link>
+          )}
         </div>
-        {mine.length ? (
-          <ExpenseTable rows={mine.slice(0, 6)} showMember={false} />
+        {visible.length ? (
+          <ExpenseTable rows={visible.slice(0, 8)} />
         ) : (
-          <EmptyState title="No expenses yet" body="Spent money on behalf of NEXIS? Log it with the bill and get reimbursed." action={{ href: "/expenses/new", label: "Submit your first expense" }} />
+          <EmptyState
+            title="No expenses yet"
+            body={headed.length ? "Spent money for your category, or have a bill to pay? Log it here." : "Expenses will appear here once category heads start submitting."}
+            action={headed.length ? { href: "/expenses/new", label: "Submit an expense" } : undefined}
+          />
         )}
       </section>
     </>
   );
+}
+
+function fyStart() {
+  const [y, m] = todayIST().split("-").map(Number) as [number, number];
+  return `${m >= 4 ? y : y - 1}-04-01`;
+}
+
+function plural(n: number) {
+  return `${n} expense${n === 1 ? "" : "s"}`;
 }

@@ -6,18 +6,24 @@ Expense submission, approval and reimbursement for the NEXIS team. Next.js 16 (A
 
 | Role | Who | Can |
 |---|---|---|
-| **Member** | every team member | submit expenses with bills, edit/withdraw until approved, set UPI/bank details, see own history |
-| **Approver** | Ritesh, Aman | everything a member can, plus approve/reject (never their own expense), see all expenses, reports, CSV export, manage team, categories and events |
-| **Accounts** | Sumit | everything a member can, plus the reimbursement queue (grouped per person with their payout details), record payments as cash / UPI / bank transfer with UTR, payout history |
+| **Category head** (role `member` + one or more categories) | the person running Events, Campus Life, VON or Academics | add expenses only in their categories; see every expense, bill, budget and report **in those categories only**; add vendors |
+| **Approver** | Ritesh, Aman (founders) | approve/reject (never their own), see everything, reports, CSV, manage team, category heads, categories, events and budgets. Can also be a head to file expenses |
+| **Accounts** | Sumit | see everything; the payment queue (grouped per person or vendor, with their UPI/bank details); record payment as cash / UPI / bank transfer with UTR; edit vendor details |
 
-Workflow: `submitted → approved → reimbursed`, or `submitted → rejected → (edit) → submitted`, or `withdrawn` by the submitter.
+Someone with no category assigned can sign in but cannot add or see expenses.
+
+Each expense says who gets paid: **Reimburse me** (the head paid by cash/UPI) or **Pay the vendor** (accounts pays the vendor directly). Vendors are a shared directory with contact, GSTIN, UPI and bank details; heads can add them inline while submitting.
+
+**Budgets** — each category has a budget for a period (defaults to the financial year, 1 Apr–31 Mar) and each event can have its own budget. Spend counts everything submitted, approved or paid (rejected/withdrawn don't count). Budget cards on the overview and reports show spent, paid, awaiting approval and what's left.
+
+Workflow: `submitted → approved → paid`, or `submitted → rejected → (edit) → submitted`, or `withdrawn` by the submitter.
 Every step is logged in an activity trail on the expense.
 
-**Emails (Resend)** — new or resubmitted expense → approvers; approved → accounts + submitter; rejected → submitter; reimbursed → submitter.
+**Emails (Resend)** — new or resubmitted expense → approvers; approved → accounts + submitter; rejected → submitter; paid → submitter.
 
 **Attachments** — photos are resized (max 1600px) and re-encoded as WebP in the browser before upload (a 4 MB phone photo becomes ~60–300 KB); PDFs/docs up to 5 MB. Files live in the private Supabase Storage bucket `receipts` and are served with short-lived signed URLs.
 
-**Security** — Row-level security on every table. Members only see their own expenses; staff see all. All status changes go through `SECURITY DEFINER` Postgres functions that check the caller's role, so the browser can never set workflow fields directly. Public sign-up is disabled; approvers invite people from **Team**.
+**Security** — Row-level security on every table. Heads only see their categories' expenses (and their own); approvers and accounts see all. All status changes go through `SECURITY DEFINER` Postgres functions that check the caller's role, so the browser can never set workflow fields directly. Public sign-up is disabled; approvers invite people from **Team**.
 
 ## Setup
 

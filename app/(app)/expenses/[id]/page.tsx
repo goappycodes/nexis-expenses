@@ -6,7 +6,7 @@ import { Notice, StatusBadge } from "@/components/ui";
 import { requireProfile } from "@/lib/auth";
 import { date, dateTime, fileSize, money, PAYOUT_LABEL, SPEND_LABEL, STATUS_LABEL, todayIST } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
-import type { Activity, Attachment, ExpenseRow, PayoutDetails } from "@/lib/types";
+import type { Activity, Attachment, ExpenseRow, PayoutDetails, Vendor } from "@/lib/types";
 
 export const metadata = { title: "Expense" };
 
@@ -35,12 +35,27 @@ export default async function ExpensePage({
   const e = data as ExpenseRow | null;
   if (!e) notFound();
 
-  const [{ data: attachments }, { data: activity }, { data: payout }, { data: actorRows }] = await Promise.all([
+  const [{ data: attachments }, { data: activity }, { data: payout }, { data: actorRows }, { data: vendor }] = await Promise.all([
     supabase.from("expense_attachments").select("*").eq("expense_id", id).order("created_at"),
     supabase.from("expense_activity").select("*").eq("expense_id", id).order("created_at"),
     supabase.from("payout_details").select("*").eq("user_id", e.user_id).maybeSingle(),
     supabase.from("profiles").select("id, full_name"),
+    e.vendor_id ? supabase.from("vendors").select("*").eq("id", e.vendor_id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
+  const v = vendor as Vendor | null;
+  const vendorPayout: PayoutDetails | null = v
+    ? {
+        user_id: v.id,
+        preferred_method: v.upi_id ? "upi" : v.account_number ? "bank_transfer" : "cash",
+        upi_id: v.upi_id,
+        account_holder: v.account_holder,
+        bank_name: v.bank_name,
+        account_number: v.account_number,
+        ifsc: v.ifsc,
+        updated_at: "",
+      }
+    : null;
+  const payTo = e.payee === "vendor" ? vendorPayout : (payout as PayoutDetails | null);
   const names = new Map((actorRows ?? []).map((p) => [p.id as string, p.full_name as string]));
 
   const files = (attachments ?? []) as Attachment[];
@@ -58,7 +73,9 @@ export default async function ExpensePage({
   const details: [string, React.ReactNode][] = [
     ["Submitted by", e.member_name],
     ["Expense date", date(e.expense_date)],
-    ["Paid using", SPEND_LABEL[e.payment_method]],
+    ["To be paid", e.payee === "vendor" ? "Directly to the vendor" : `Reimburse ${e.member_name}`],
+    ...(e.payee === "self" && e.payment_method ? ([["Paid using", SPEND_LABEL[e.payment_method]]] as [string, React.ReactNode][]) : []),
+    ...(e.vendor_name ? ([["Vendor", e.vendor_name]] as [string, React.ReactNode][]) : []),
     ["Category", e.category_name],
     ["Event", e.event_name ?? <span className="text-muted">Not linked to an event</span>],
     ["Submitted", dateTime(e.submitted_at)],
@@ -181,10 +198,14 @@ export default async function ExpensePage({
           {canOwnerAct && <OwnerActions id={e.id} status={e.status} />}
           {canApprove && <ApproverActions id={e.id} status={e.status as "submitted" | "approved"} amount={Number(e.amount)} />}
           {canReimburse && (
-            <ReimburseForm ids={[e.id]} total={Number(e.amount)} defaultMethod={(payout as PayoutDetails | null)?.preferred_method ?? "upi"} today={todayIST()} />
+            <ReimburseForm ids={[e.id]} total={Number(e.amount)} defaultMethod={payTo?.preferred_method ?? "upi"} today={todayIST()} />
           )}
           {(profile.role !== "member" || isOwner) && (
-            <PayoutCard payout={payout as PayoutDetails | null} name={e.member_name} reveal={profile.role === "accounts" || isOwner} canEdit={isOwner} />
+            e.payee === "vendor" ? (
+              <PayoutCard payout={vendorPayout} name={e.vendor_name ?? "Vendor"} reveal={profile.role !== "member"} label="Pay vendor" />
+            ) : (
+              <PayoutCard payout={payout as PayoutDetails | null} name={e.member_name} reveal={profile.role === "accounts" || isOwner} canEdit={isOwner} />
+            )
           )}
         </aside>
       </div>

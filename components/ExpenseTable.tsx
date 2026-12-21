@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { StatusBadge } from "@/components/ui";
-import { date, money, SPEND_LABEL } from "@/lib/format";
+import { date, money, paidUsing } from "@/lib/format";
 import type { ExpenseRow } from "@/lib/types";
 
 export function ExpenseTable({ rows, showMember = true }: { rows: ExpenseRow[]; showMember?: boolean }) {
@@ -29,7 +29,7 @@ export function ExpenseTable({ rows, showMember = true }: { rows: ExpenseRow[]; 
                   <span className="line-clamp-1">{e.title}</span>
                 </Link>
                 <span className="text-xs text-muted">
-                  {SPEND_LABEL[e.payment_method]}
+                  {paidUsing(e)}
                   {e.attachment_count > 0 && ` · ${e.attachment_count} file${e.attachment_count > 1 ? "s" : ""}`}
                 </span>
               </td>
