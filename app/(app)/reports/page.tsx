@@ -47,7 +47,7 @@ function months(rows: ExpenseRow[], from?: string, to?: string) {
 }
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<ExpenseFilters> }) {
-  const profile = await requireProfile();
+  const profile = await requireProfile(["approver", "accounts"]);
   const filters = await searchParams;
   const supabase = await createClient();
   const staff = isStaff(profile);

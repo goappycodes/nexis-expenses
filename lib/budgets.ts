@@ -61,6 +61,35 @@ export function eventBudgets(events: EventItem[], rows: ExpenseRow[]): BudgetLin
   });
 }
 
+export type BudgetTotal = { kind: "category" | "event"; id: string; committed: number; paid: number; pending: number; item_count: number };
+
+/**
+ * Budget lines for a category head, from my_budget_totals(): totals for their categories,
+ * without access to anyone else's individual expenses. Links go to their own expenses.
+ */
+export function headBudgets(categories: Category[], events: EventItem[], totals: BudgetTotal[]) {
+  const byId = new Map(totals.map((t) => [`${t.kind}:${t.id}`, t]));
+  const line = (kind: "category" | "event", id: string, name: string, budget: number | null | undefined, href: string, period?: [string | null, string | null]): BudgetLine => {
+    const t = byId.get(`${kind}:${id}`);
+    return {
+      id,
+      name,
+      kind,
+      budget: budget != null ? Number(budget) : null,
+      period,
+      committed: Number(t?.committed ?? 0),
+      paid: Number(t?.paid ?? 0),
+      pending: Number(t?.pending ?? 0),
+      count: t?.item_count ?? 0,
+      href,
+    };
+  };
+  return {
+    categories: categories.map((c) => line("category", c.id, c.name, c.budget, `/expenses?category=${c.id}`, [c.budget_start ?? null, c.budget_end ?? null])),
+    events: events.map((ev) => line("event", ev.id, ev.name, ev.budget, `/expenses?event=${ev.id}`)),
+  };
+}
+
 function sum(rows: ExpenseRow[]) {
   return rows.reduce((s, e) => s + Number(e.amount), 0);
 }

@@ -6,11 +6,11 @@ Petty-expense submission, approval and payment for the NEXIS team (day-to-day sp
 
 | Role | Who | Can |
 |---|---|---|
-| **Category head** (role `member` + one or more categories) | the person running Events, Campus Life, VON or Academics | add expenses only in their categories; see every expense, bill, budget and report **in those categories only**; add vendors |
+| **Category head** (role `member` + one or more categories) | the person running Events, Campus Life, VON or Academics | add expenses only in their categories; see **only the expenses they submitted**, plus each of their categories' budget and total spent (totals only, via `my_budget_totals()`); add vendors |
 | **Approver** | Ritesh, Aman (founders) | approve/reject (never their own), see everything, reports, CSV, manage team, category heads, categories, events and budgets. Can also be a head to file expenses |
 | **Accounts** | Sumit | see everything; the payment queue (grouped per person or vendor, with their UPI/bank details); record payment as cash / UPI / bank transfer with UTR; edit vendor details |
 
-Approvers and accounts can also add expenses in any category (a founder's own expense is approved by the other founder). A member with no category assigned can sign in but cannot add or see expenses.
+Approvers and accounts can also add expenses in any category (a founder's own expense is approved by the other founder). A member with no category assigned can sign in but cannot add expenses.
 
 Each expense says who gets paid: **Reimburse me** (the head paid by cash/UPI) or **Pay the vendor** (accounts pays the vendor directly). Vendors are a shared directory with contact, GSTIN, UPI and bank details; heads can add them inline while submitting.
 

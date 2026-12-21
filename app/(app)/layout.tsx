@@ -44,10 +44,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       { href: "/records", label: "All expenses", section: "Accounts" },
       { href: "/reports", label: "Reports & budgets", section: "Accounts" },
     );
-  } else if (headed.length) {
-    const label = headed.length === 1 ? `${headed[0]!.name} expenses` : "Category expenses";
-    items.push({ href: "/records", label, section: "My categories" }, { href: "/reports", label: "Reports & budgets", section: "My categories" });
   }
+  // Category heads see only their own expenses (Submitted by me); their budgets are on the overview.
   items.push({ href: "/vendors", label: "Vendors", section: "Directory" });
   if (profile.role === "approver") {
     items.push({ href: "/admin/team", label: "Team & heads", section: "Manage" }, { href: "/admin/setup", label: "Categories & budgets", section: "Manage" });

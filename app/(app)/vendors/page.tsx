@@ -54,7 +54,7 @@ export default async function VendorsPage({ searchParams }: { searchParams: Prom
                 <th>Supplies</th>
                 <th>Contact</th>
                 <th>UPI / bank</th>
-                <th className="num">Spent · count</th>
+                <th className="num">{staff ? "Spent · count" : "You spent · count"}</th>
                 <th />
               </tr>
             </thead>

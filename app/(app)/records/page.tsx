@@ -6,7 +6,7 @@ import type { ExpenseFilters } from "@/lib/data";
 export const metadata = { title: "All expenses" };
 
 export default async function RecordsPage({ searchParams }: { searchParams: Promise<ExpenseFilters> }) {
-  const profile = await requireProfile();
+  const profile = await requireProfile(["approver", "accounts"]);
   const filters = await searchParams;
   const staff = isStaff(profile);
   const headed = staff ? [] : await getHeadedCategories(profile.id);

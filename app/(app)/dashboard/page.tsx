@@ -3,7 +3,7 @@ import { BudgetGrid } from "@/components/BudgetCards";
 import { ExpenseTable } from "@/components/ExpenseTable";
 import { EmptyState, Notice, Stat } from "@/components/ui";
 import { getHeadedCategories, isStaff, requireProfile } from "@/lib/auth";
-import { categoryBudgets, eventBudgets } from "@/lib/budgets";
+import { categoryBudgets, eventBudgets, headBudgets, type BudgetTotal } from "@/lib/budgets";
 import { fetchAllExpenses, getLookups, sumAmount } from "@/lib/data";
 import { money, todayIST } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
@@ -19,19 +19,22 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const headedIds = new Set(headed.map((c) => c.id));
   const canFile = staff || headed.length > 0;
 
-  // RLS already limits rows: staff see everything, heads see their categories + their own.
-  const [visible, { categories, events }, { data: payout }] = await Promise.all([
+  // RLS already limits rows: staff see everything, everyone else only what they submitted.
+  const [visible, { categories, events }, { data: payout }, { data: totals }] = await Promise.all([
     fetchAllExpenses(supabase, {}),
     getLookups(supabase),
     supabase.from("payout_details").select("user_id").eq("user_id", profile.id).maybeSingle(),
+    staff || !headed.length ? Promise.resolve({ data: [] }) : supabase.rpc("my_budget_totals"),
   ]);
 
   const myCategories = staff ? categories : categories.filter((c) => headedIds.has(c.id));
   const myEvents = staff
     ? events.filter((e) => e.budget != null)
     : events.filter((e) => e.budget != null && e.category_id && headedIds.has(e.category_id));
-  const budgets = categoryBudgets(myCategories, visible);
-  const eventLines = eventBudgets(myEvents, visible);
+  // Heads get category-wide totals (not individual expenses) from my_budget_totals().
+  const headLines = staff ? null : headBudgets(myCategories, myEvents, (totals ?? []) as BudgetTotal[]);
+  const budgets = headLines ? headLines.categories : categoryBudgets(myCategories, visible);
+  const eventLines = headLines ? headLines.events : eventBudgets(myEvents, visible);
 
   const mine = visible.filter((e) => e.user_id === profile.id);
   const rejected = mine.filter((e) => e.status === "rejected");
@@ -50,7 +53,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const month = counted.filter((e) => e.expense_date >= monthStart);
   const pending = counted.filter((e) => e.status === "submitted");
   const approved = counted.filter((e) => e.status === "approved");
-  const scopeLabel = staff ? "All categories" : headed.map((c) => c.name).join(", ");
+  const scopeLabel = staff ? "All categories" : "Your expenses";
 
   return (
     <>
@@ -109,6 +112,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         <section className="mb-6">
           <div className="mb-2 flex items-end justify-between">
             <h2 className="display text-xl">Budgets</h2>
+            {!staff && <span className="text-xs text-muted">Total spent by everyone in your categories</span>}
             {profile.role === "approver" && (
               <Link href="/admin/setup" className="text-sm font-semibold text-crimson hover:underline">Set budgets →</Link>
             )}
@@ -136,15 +140,15 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
       <section className="mt-6">
         <div className="mb-2 flex items-end justify-between">
-          <h2 className="display text-xl">{staff ? "Latest expenses" : headed.length ? "Latest in your categories" : "Your expenses"}</h2>
+          <h2 className="display text-xl">{staff ? "Latest expenses" : "Your expenses"}</h2>
           {visible.length > 0 && (
-            <Link href={staff || headed.length ? "/records" : "/expenses"} className="text-sm font-semibold text-crimson hover:underline">
+            <Link href={staff ? "/records" : "/expenses"} className="text-sm font-semibold text-crimson hover:underline">
               See all →
             </Link>
           )}
         </div>
         {visible.length ? (
-          <ExpenseTable rows={visible.slice(0, 8)} hrefFor={(id) => `${staff || headed.length ? "/records" : "/expenses"}?view=${id}`} />
+          <ExpenseTable rows={visible.slice(0, 8)} hrefFor={(id) => `${staff ? "/records" : "/expenses"}?view=${id}`} showMember={staff} />
         ) : (
           <EmptyState
             title="No expenses yet"
