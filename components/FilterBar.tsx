@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SearchSelect } from "@/components/SearchSelect";
 import { SORTS, type ExpenseFilters } from "@/lib/data";
 import { STATUS_SHORT } from "@/lib/format";
 import type { Category, EventItem, Profile } from "@/lib/types";
@@ -55,39 +56,49 @@ export function FilterBar({
           ))}
         </select>
         {members && (
-          <select name="member" defaultValue={filters.member ?? ""} className="input" aria-label="Member">
-            <option value="">All members</option>
-            {members.map((m) => (
-              <option key={m.id} value={m.id}>{m.full_name}</option>
-            ))}
-          </select>
+          <SearchSelect
+            name="member"
+            aria-label="Member"
+            defaultValue={filters.member ?? ""}
+            emptyLabel="All members"
+            searchPlaceholder="Search people…"
+            options={members.map((m) => ({ value: m.id, label: m.full_name }))}
+          />
         )}
-        <select name="category" defaultValue={filters.category ?? ""} className="input" aria-label="Category">
-          <option value="">All categories</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>{c.name}</option>
-          ))}
-        </select>
-        <select name="event" defaultValue={filters.event ?? ""} className="input" aria-label="Event">
-          <option value="">Any event</option>
-          <option value="any">Linked to an event</option>
-          <option value="none">Not linked to an event</option>
-          {events.map((ev) => (
-            <option key={ev.id} value={ev.id}>{ev.name}</option>
-          ))}
-        </select>
+        <SearchSelect
+          name="category"
+          aria-label="Category"
+          defaultValue={filters.category ?? ""}
+          emptyLabel="All categories"
+          searchPlaceholder="Search categories…"
+          options={categories.map((c) => ({ value: c.id, label: c.name }))}
+        />
+        <SearchSelect
+          name="event"
+          aria-label="Event"
+          defaultValue={filters.event ?? ""}
+          emptyLabel="Any event"
+          searchPlaceholder="Search events…"
+          options={[
+            { value: "any", label: "Linked to an event" },
+            { value: "none", label: "Not linked to an event" },
+            ...events.map((ev) => ({ value: ev.id, label: ev.name })),
+          ]}
+        />
         <select name="payee" defaultValue={filters.payee ?? ""} className="input" aria-label="Payee">
           <option value="">Reimburse or vendor</option>
           <option value="self">Reimburse member</option>
           <option value="vendor">Pay vendor</option>
         </select>
         {vendors && vendors.length > 0 && (
-          <select name="vendor" defaultValue={filters.vendor ?? ""} className="input" aria-label="Vendor">
-            <option value="">All vendors</option>
-            {vendors.map((v) => (
-              <option key={v.id} value={v.id}>{v.name}</option>
-            ))}
-          </select>
+          <SearchSelect
+            name="vendor"
+            aria-label="Vendor"
+            defaultValue={filters.vendor ?? ""}
+            emptyLabel="All vendors"
+            searchPlaceholder="Search vendors…"
+            options={vendors.map((v) => ({ value: v.id, label: v.name }))}
+          />
         )}
         <select name="method" defaultValue={filters.method ?? ""} className="input" aria-label="Paid using">
           <option value="">Cash or UPI</option>

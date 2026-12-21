@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { ACCEPT, MAX_FILES, prepareFile, safeStorageName } from "@/lib/compress";
 import { fileSize } from "@/lib/format";
 import { saveExpense, removeAttachment, type AttachmentInput } from "@/app/(app)/expenses/actions";
+import { SearchSelect } from "@/components/SearchSelect";
 import { VendorPicker } from "@/components/VendorPicker";
 
 const PETTY_LIMIT = 15000;
@@ -42,7 +43,7 @@ export function ExpenseForm({
   initial: Initial;
   categories: Category[];
   events: EventItem[];
-  vendors: { id: string; name: string }[];
+  vendors: { id: string; name: string; notes?: string | null }[];
   existingAttachments?: Attachment[];
   today: string;
   submitLabel?: string;
@@ -173,25 +174,20 @@ export function ExpenseForm({
 
         <div>
           <label className="label" htmlFor="category">Category</label>
-          <select
+          <SearchSelect
             id="category"
-            className="input"
-            required
             value={values.category_id}
-            onChange={(e) => {
-              const category_id = e.target.value;
+            placeholder="Choose a category"
+            searchPlaceholder="Search categories…"
+            options={categories.map((c) => ({ value: c.id, label: c.name }))}
+            onChange={(category_id) => {
               setValues((v) => {
                 const ev = events.find((x) => x.id === v.event_id);
                 const keepEvent = ev && (!ev.category_id || ev.category_id === category_id);
                 return { ...v, category_id, event_id: keepEvent ? v.event_id : null };
               });
             }}
-          >
-            {categories.length !== 1 && <option value="">Choose a category</option>}
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>{c.name}</option>
-            ))}
-          </select>
+          />
           {categories.find((c) => c.id === values.category_id)?.description && (
             <p className="hint">{categories.find((c) => c.id === values.category_id)!.description}</p>
           )}
@@ -262,12 +258,14 @@ export function ExpenseForm({
           </label>
           {linked && (
             <div className="mt-4">
-              <select className="input" value={values.event_id ?? ""} onChange={(e) => set("event_id", e.target.value || null)} aria-label="Event">
-                <option value="">Choose the event</option>
-                {visibleEvents.map((ev) => (
-                  <option key={ev.id} value={ev.id}>{ev.name}</option>
-                ))}
-              </select>
+              <SearchSelect
+                aria-label="Event"
+                value={values.event_id ?? ""}
+                onChange={(v) => set("event_id", v || null)}
+                placeholder="Choose the event"
+                searchPlaceholder="Search events…"
+                options={visibleEvents.map((ev) => ({ value: ev.id, label: ev.name, hint: ev.event_date ?? undefined }))}
+              />
               {!visibleEvents.length && <p className="hint">No events yet — ask an approver to add one under Categories &amp; events.</p>}
             </div>
           )}

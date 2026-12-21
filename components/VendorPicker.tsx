@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { createVendor, type VendorInput } from "@/app/(app)/expenses/actions";
+import { SearchSelect } from "@/components/SearchSelect";
 
 /** Pick an existing vendor, or add a new one inline (with payout details). */
 export function VendorPicker({
@@ -11,7 +12,7 @@ export function VendorPicker({
   required,
   label = "Vendor",
 }: {
-  vendors: { id: string; name: string }[];
+  vendors: { id: string; name: string; notes?: string | null }[];
   value: string | null;
   onChange: (id: string | null) => void;
   required?: boolean;
@@ -38,7 +39,7 @@ export function VendorPicker({
       setError(null);
       const res = await createVendor(draft);
       if (!res.ok) return setError(res.error);
-      setVendors((list) => [...list, res.vendor].sort((a, b) => a.name.localeCompare(b.name)));
+      setVendors((list) => [...list, { ...res.vendor, notes: draft.notes ?? null }].sort((a, b) => a.name.localeCompare(b.name)));
       onChange(res.vendor.id);
       setAdding(false);
       setDraft({ name: "" });
@@ -51,22 +52,17 @@ export function VendorPicker({
       </label>
       {!adding ? (
         <div className="flex gap-2">
-          <select
+          <SearchSelect
             id="vendor"
-            className="input"
+            className="flex-1"
             value={value ?? ""}
-            required={required}
-            onChange={(e) => {
-              if (e.target.value === "__new") setAdding(true);
-              else onChange(e.target.value || null);
-            }}
-          >
-            <option value="">{required ? "Choose a vendor" : "No vendor / not applicable"}</option>
-            {vendors.map((v) => (
-              <option key={v.id} value={v.id}>{v.name}</option>
-            ))}
-            <option value="__new">+ Add a new vendor…</option>
-          </select>
+            onChange={(v) => onChange(v || null)}
+            placeholder={required ? "Choose a vendor" : "No vendor / not applicable"}
+            emptyLabel={required ? undefined : "No vendor / not applicable"}
+            searchPlaceholder="Search vendors, e.g. printing, turf…"
+            options={vendors.map((v) => ({ value: v.id, label: v.name, hint: v.notes ?? undefined }))}
+            action={{ label: "+ Add a new vendor", onSelect: () => setAdding(true) }}
+          />
           <button type="button" className="btn btn-ghost shrink-0" onClick={() => setAdding(true)}>
             + New
           </button>

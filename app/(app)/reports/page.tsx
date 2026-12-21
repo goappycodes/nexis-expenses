@@ -2,6 +2,7 @@ import Link from "next/link";
 import { BarList, MonthColumns, type BarDatum } from "@/components/Bars";
 import { PageHeader, Stat } from "@/components/ui";
 import { BudgetGrid } from "@/components/BudgetCards";
+import { SearchSelect } from "@/components/SearchSelect";
 import { getHeadedCategories, isStaff, requireProfile } from "@/lib/auth";
 import { categoryBudgets, eventBudgets } from "@/lib/budgets";
 import { fetchAllExpenses, getLookups, sumAmount, type ExpenseFilters } from "@/lib/data";
@@ -99,25 +100,37 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         actions={<a href={`/api/export?${base}`} className="btn btn-ghost">Export CSV</a>}
       />
 
-      <form method="get" className="card mb-8 grid grid-cols-2 gap-3 p-4 md:grid-cols-5">
+      <form method="get" className="card mb-5 grid grid-cols-2 gap-3 p-4 md:grid-cols-5">
         <label className="text-xs text-muted">From<input type="date" name="from" defaultValue={filters.from} className="input mt-1" /></label>
         <label className="text-xs text-muted">To<input type="date" name="to" defaultValue={filters.to} className="input mt-1" /></label>
-        <label className="text-xs text-muted">
+        <div className="text-xs text-muted">
           Event
-          <select name="event" defaultValue={filters.event ?? ""} className="input mt-1">
-            <option value="">All</option>
-            <option value="any">Any event</option>
-            <option value="none">No event</option>
-            {events.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
-          </select>
-        </label>
-        <label className="text-xs text-muted">
+          <SearchSelect
+            name="event"
+            aria-label="Event"
+            className="mt-1"
+            defaultValue={filters.event ?? ""}
+            emptyLabel="All"
+            searchPlaceholder="Search events…"
+            options={[
+              { value: "any", label: "Any event" },
+              { value: "none", label: "No event" },
+              ...events.map((e) => ({ value: e.id, label: e.name })),
+            ]}
+          />
+        </div>
+        <div className="text-xs text-muted">
           Member
-          <select name="member" defaultValue={filters.member ?? ""} className="input mt-1">
-            <option value="">Everyone</option>
-            {(members ?? []).map((m) => <option key={m.id} value={m.id}>{m.full_name}</option>)}
-          </select>
-        </label>
+          <SearchSelect
+            name="member"
+            aria-label="Member"
+            className="mt-1"
+            defaultValue={filters.member ?? ""}
+            emptyLabel="Everyone"
+            searchPlaceholder="Search people…"
+            options={(members ?? []).map((m) => ({ value: m.id, label: m.full_name }))}
+          />
+        </div>
         <div className="flex items-end gap-2">
           <button className="btn flex-1">Apply</button>
           {base.toString() && <Link href="/reports" className="btn btn-ghost">Reset</Link>}

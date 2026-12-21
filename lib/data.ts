@@ -115,9 +115,9 @@ export async function getFormOptions(supabase: SupabaseClient, profile: { id: st
   const [{ categories, events }, { data: heads }, { data: vendors }] = await Promise.all([
     getLookups(supabase),
     supabase.from("category_heads").select("category_id").eq("user_id", profile.id),
-    supabase.from("vendors").select("id, name").eq("active", true).order("name"),
+    supabase.from("vendors").select("id, name, notes").eq("active", true).order("name"),
   ]);
   const mine = new Set((heads ?? []).map((h) => h.category_id as string));
   const allowed = profile.role === "approver" || profile.role === "accounts" ? categories : categories.filter((c) => mine.has(c.id));
-  return { categories: allowed, events, vendors: (vendors ?? []) as { id: string; name: string }[] };
+  return { categories: allowed, events, vendors: (vendors ?? []) as { id: string; name: string; notes?: string | null }[] };
 }
