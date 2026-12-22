@@ -31,6 +31,8 @@ export type Category = {
   active: boolean;
   sort_order: number;
   description?: string | null;
+  /** Who this category is usually paid to; the expense form preselects it. */
+  default_payee?: Payee | null;
   budget?: number | null;
   budget_start?: string | null;
   budget_end?: string | null;

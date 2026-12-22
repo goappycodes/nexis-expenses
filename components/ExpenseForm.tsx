@@ -184,7 +184,9 @@ export function ExpenseForm({
               setValues((v) => {
                 const ev = events.find((x) => x.id === v.event_id);
                 const keepEvent = ev && (!ev.category_id || ev.category_id === category_id);
-                return { ...v, category_id, event_id: keepEvent ? v.event_id : null };
+                // Some categories (e.g. Repair and Maintenance) are usually paid to the vendor: preselect it.
+                const payee = categories.find((c) => c.id === category_id)?.default_payee ?? v.payee;
+                return { ...v, category_id, payee, event_id: keepEvent ? v.event_id : null };
               });
             }}
           />

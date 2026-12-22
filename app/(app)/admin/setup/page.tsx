@@ -8,7 +8,7 @@ import { AddCategoryForm, AddEventForm, CategoryRow, EventRow } from "./SetupCli
 export const metadata = { title: "Categories, events & budgets" };
 
 export default async function SetupPage() {
-  await requireProfile(["approver"]);
+  await requireProfile(["approver", "accounts"]);
   const supabase = await createClient();
   const [{ categories, events }, rows] = await Promise.all([getLookups(supabase, true), fetchAllExpenses(supabase, {})]);
   const catSpend = new Map(categoryBudgets(categories, rows).map((b) => [b.id, b.committed]));

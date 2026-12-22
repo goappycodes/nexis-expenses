@@ -56,6 +56,7 @@ export function CategoryRow({ item, spent }: { item: Category; spent: number }) 
   const [v, setV] = useState({
     name: item.name,
     description: item.description ?? "",
+    default_payee: (item.default_payee ?? "") as "" | "self" | "vendor",
     budget: item.budget != null ? String(item.budget) : "",
     budget_start: item.budget_start ?? "",
     budget_end: item.budget_end ?? "",
@@ -72,8 +73,18 @@ export function CategoryRow({ item, spent }: { item: Category; spent: number }) 
             <input className="input" inputMode="decimal" placeholder="Budget ₹ (blank = none)" value={v.budget} onChange={(e) => setV({ ...v, budget: e.target.value })} aria-label="Budget" />
             <input type="date" className="input" value={v.budget_start} onChange={(e) => setV({ ...v, budget_start: e.target.value })} aria-label="Budget period from" />
             <input type="date" className="input" value={v.budget_end} onChange={(e) => setV({ ...v, budget_end: e.target.value })} aria-label="Budget period to" />
+            <select
+              className="input"
+              value={v.default_payee}
+              onChange={(e) => setV({ ...v, default_payee: e.target.value as "" | "self" | "vendor" })}
+              aria-label="Usually paid to"
+            >
+              <option value="">Usually paid to: either</option>
+              <option value="vendor">Usually paid to: the vendor</option>
+              <option value="self">Usually paid to: reimburse the person</option>
+            </select>
             <input
-              className="input sm:col-span-4"
+              className="input sm:col-span-3"
               placeholder="What goes here (shown to heads when they pick it)"
               value={v.description}
               onChange={(e) => setV({ ...v, description: e.target.value })}
@@ -82,7 +93,7 @@ export function CategoryRow({ item, spent }: { item: Category; spent: number }) 
           </div>
           {error && <p className="mt-2 text-xs text-crimson-dark">{error}</p>}
           <div className="mt-2 flex gap-2">
-            <button className="btn btn-sm" disabled={pending} onClick={() => save(v)}>{pending ? "Saving…" : "Save"}</button>
+            <button className="btn btn-sm" disabled={pending} onClick={() => save({ ...v, default_payee: v.default_payee || null })}>{pending ? "Saving…" : "Save"}</button>
             <button className="btn btn-ghost btn-sm" onClick={() => setEditing(false)}>Cancel</button>
           </div>
         </td>
@@ -92,7 +103,14 @@ export function CategoryRow({ item, spent }: { item: Category; spent: number }) 
   return (
     <tr className={item.active ? "" : "opacity-50"}>
       <td>
-        <p className="font-medium">{item.name} {!item.active && <span className="text-xs font-normal text-muted">(hidden)</span>}</p>
+        <p className="font-medium">
+          {item.name} {!item.active && <span className="text-xs font-normal text-muted">(hidden)</span>}
+          {item.default_payee && (
+            <span className="ml-2 rounded-full bg-paper-2 px-2 py-0.5 text-[11px] font-normal text-muted">
+              {item.default_payee === "vendor" ? "Pays the vendor" : "Reimburses the person"}
+            </span>
+          )}
+        </p>
         {item.description && <p className="max-w-[380px] text-xs text-muted">{item.description}</p>}
       </td>
       <td className="whitespace-nowrap text-xs text-muted">{item.budget_start ? `${date(item.budget_start)} – ${date(item.budget_end)}` : "All time"}</td>

@@ -43,6 +43,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       { href: "/payouts/history", label: "Payment history", section: "Accounts" },
       { href: "/records", label: "All expenses", section: "Accounts" },
       { href: "/reports", label: "Reports & budgets", section: "Accounts" },
+      { href: "/admin/setup", label: "Categories & budgets", section: "Manage" },
     );
   }
   // Category heads see only their own expenses (Submitted by me); their budgets are on the overview.

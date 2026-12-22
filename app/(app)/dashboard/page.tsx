@@ -113,7 +113,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <div className="mb-2 flex items-end justify-between">
             <h2 className="display text-xl">Budgets</h2>
             {!staff && <span className="text-xs text-muted">Total spent by everyone in your categories</span>}
-            {profile.role === "approver" && (
+            {staff && (
               <Link href="/admin/setup" className="text-sm font-semibold text-crimson hover:underline">Set budgets →</Link>
             )}
           </div>

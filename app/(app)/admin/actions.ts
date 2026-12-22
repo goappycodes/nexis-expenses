@@ -89,10 +89,10 @@ export async function updateMember(userId: string, patch: { role?: Role; active?
   return { ok: true };
 }
 
-// ---------- Categories & events (RLS lets approvers write these directly) ----------
+// ---------- Categories & events (RLS lets approvers and accounts write these directly) ----------
 
 export async function addCategory(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  await requireProfile(["approver"]);
+  await requireProfile(["approver", "accounts"]);
   const name = String(formData.get("name") || "").trim().slice(0, 80);
   if (name.length < 2) return { error: "Enter a category name." };
   const supabase = await createClient();
@@ -104,7 +104,7 @@ export async function addCategory(_prev: ActionState, formData: FormData): Promi
 }
 
 export async function addEvent(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  await requireProfile(["approver"]);
+  await requireProfile(["approver", "accounts"]);
   const name = String(formData.get("name") || "").trim().slice(0, 120);
   const eventDate = String(formData.get("event_date") || "") || null;
   const categoryId = String(formData.get("category_id") || "") || null;
@@ -129,6 +129,7 @@ function parseBudget(raw: FormDataEntryValue | string | number | null | undefine
 type LookupPatch = {
   name?: string;
   description?: string | null;
+  default_payee?: "self" | "vendor" | null;
   active?: boolean;
   event_date?: string | null;
   category_id?: string | null;
@@ -138,7 +139,7 @@ type LookupPatch = {
 };
 
 export async function updateLookup(table: "categories" | "events", id: string, patch: LookupPatch) {
-  await requireProfile(["approver"]);
+  await requireProfile(["approver", "accounts"]);
   if (!["categories", "events"].includes(table)) return { ok: false, error: "Invalid" };
   const clean: Record<string, unknown> = {};
   if (patch.name !== undefined) {
@@ -158,6 +159,7 @@ export async function updateLookup(table: "categories" | "events", id: string, p
     if (patch.category_id !== undefined) clean.category_id = patch.category_id || null;
   } else {
     if (patch.description !== undefined) clean.description = patch.description?.trim().slice(0, 400) || null;
+    if (patch.default_payee !== undefined) clean.default_payee = patch.default_payee === "self" || patch.default_payee === "vendor" ? patch.default_payee : null;
     if (patch.budget_start !== undefined) clean.budget_start = day(patch.budget_start);
     if (patch.budget_end !== undefined) clean.budget_end = day(patch.budget_end);
     if (clean.budget_start && clean.budget_end && String(clean.budget_start) > String(clean.budget_end))
