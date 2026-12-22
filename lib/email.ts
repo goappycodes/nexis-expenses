@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { date, money, paidUsing, PAYOUT_LABEL } from "@/lib/format";
 import type { ExpenseRow, Role } from "@/lib/types";
 
-const FROM = process.env.EMAIL_FROM || "NEXIS Expenses <expenses@resend.nexisschool.com>";
+const FROM = process.env.EMAIL_FROM || "NEXIS Expenses <expenses@em.nexisschool.com>";
 
 function appUrl() {
   const explicit = process.env.NEXT_PUBLIC_APP_URL;
@@ -82,17 +82,62 @@ async function loadExpense(id: string) {
   return data as ExpenseRow | null;
 }
 
+/** Rough plain-text version of an email, sent alongside the HTML for better deliverability. */
+function toText(html: string) {
+  return html
+    .replace(/<a [^>]*href="([^"]+)"[^>]*>(.*?)<\/a>/gi, "$2: $1")
+    .replace(/<(br|\/p|\/tr|\/h\d|\/div)[^>]*>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n\s*\n\s*/g, "\n\n")
+    .trim();
+}
+
+/**
+ * Sends through Elastic Email (ELASTICEMAIL_API_KEY) when set, otherwise Resend (RESEND_API_KEY).
+ * Tracking is off so one-time sign-in links are never rewritten through a tracking domain.
+ */
 async function send(to: string[], subject: string, html: string) {
   const unique = [...new Set(to.filter(Boolean))];
   if (!unique.length) return;
+  const cleanSubject = subject.replace(/[\r\n]+/g, " ").slice(0, 200);
+
+  const elastic = process.env.ELASTICEMAIL_API_KEY;
+  if (elastic) {
+    const res = await fetch("https://api.elasticemail.com/v4/emails/transactional", {
+      method: "POST",
+      headers: { "X-ElasticEmail-ApiKey": elastic, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        Recipients: { To: unique },
+        Content: {
+          From: FROM,
+          Subject: cleanSubject,
+          Body: [
+            { ContentType: "HTML", Charset: "utf-8", Content: html },
+            { ContentType: "PlainText", Charset: "utf-8", Content: toText(html) },
+          ],
+        },
+        Options: { TrackOpens: false, TrackClicks: false },
+      }),
+    });
+    if (!res.ok) console.error("[email] send failed:", cleanSubject, res.status, (await res.text()).slice(0, 300));
+    return;
+  }
+
   const key = process.env.RESEND_API_KEY;
   if (!key) {
-    console.warn("[email] RESEND_API_KEY missing; skipped:", subject);
+    console.warn("[email] no ELASTICEMAIL_API_KEY or RESEND_API_KEY; skipped:", cleanSubject);
     return;
   }
   const resend = new Resend(key);
-  const { error } = await resend.emails.send({ from: FROM, to: unique, subject: subject.replace(/[\r\n]+/g, " ").slice(0, 200), html });
-  if (error) console.error("[email] send failed:", subject, error);
+  const { error } = await resend.emails.send({ from: FROM, to: unique, subject: cleanSubject, html });
+  if (error) console.error("[email] send failed:", cleanSubject, error);
 }
 
 /** Notification helpers never throw: an email failure must not undo a saved expense. */

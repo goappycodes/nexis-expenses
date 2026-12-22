@@ -42,6 +42,7 @@ Every step is logged in an activity trail on the expense.
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | publishable (anon) key |
 | `SUPABASE_SECRET_KEY` | secret / service-role key — server only |
-| `RESEND_API_KEY` | Resend key (domain `resend.nexisschool.com` is verified) |
-| `EMAIL_FROM` | e.g. `NEXIS Expenses <expenses@resend.nexisschool.com>` |
+| `ELASTICEMAIL_API_KEY` | Elastic Email API key; used for all email when set (domain `em.nexisschool.com` is verified). Open/click tracking is turned off |
+| `RESEND_API_KEY` | Fallback only, used when `ELASTICEMAIL_API_KEY` is empty |
+| `EMAIL_FROM` | `NEXIS Expenses <expenses@em.nexisschool.com>` |
 | `NEXT_PUBLIC_APP_URL` | public URL, used in email links |
